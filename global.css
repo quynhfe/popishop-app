@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --background-accent: 210 40% 96%;
+    --background-neutral: 210 15% 85%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 262 83% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 210 40% 96%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 262 83% 58%;
+    --success: 142 71% 45%;
+    --text: 0 0% 0%;
+    --text-heading: 222 47% 11%;
+    --text-sub-heading: 215 16% 47%;
+    --text-placeholder: 0 0% 64%;
+  }
+
+  .dark:root {
+    --background: 222 47% 11%;
+    --background-accent: 217 33% 17%;
+    --background-neutral: 215 25% 27%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 11%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 11%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 262 83% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62% 30%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 217 33% 17%;
+    --input: 217 33% 17%;
+    --ring: 262 83% 58%;
+    --success: 142 71% 45%;
+    --text: 0 0% 100%;
+    --text-heading: 210 40% 98%;
+    --text-sub-heading: 215 20% 65%;
+    --text-placeholder: 0 0% 40%;
+  }
+}
+
+@layer utilities {
+  .text-h1 {
+    @apply text-[36px] leading-[44px] tracking-tighter font-bold text-heading;
+  }
+  .text-h2 {
+    @apply text-[32px] leading-[40px] tracking-tighter font-bold text-heading;
+  }
+  .text-h3 {
+    @apply text-[28px] leading-[36px] tracking-tighter font-bold text-heading;
+  }
+  .text-h4 {
+    @apply text-[24px] leading-[32px] tracking-tighter font-bold text-heading;
+  }
+  .text-h5 {
+    @apply text-[20px] leading-[28px] tracking-tighter font-bold text-heading;
+  }
+  .text-h6 {
+    @apply text-[18px] leading-[24px] tracking-tighter font-bold text-heading;
+  }
+}
