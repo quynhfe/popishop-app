@@ -6,7 +6,28 @@ import React, { useEffect } from "react";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AuthProvider } from "../contexts/AuthContext";
+import { initDatabase } from "../services/database";
 import "../global.css";
+
+// Fix: const phải khai báo trước khi sử dụng (const không được hoisting)
+const useIsomorphicLayoutEffect =
+    Platform.OS === "web" && typeof window === "undefined"
+        ? React.useEffect
+        : React.useLayoutEffect;
+
+// Polyfill window.location for native platforms to prevent crashes in Expo Router Sitemap
+if (Platform.OS !== "web") {
+    if (typeof window !== "undefined") {
+        if (!window.location) {
+            // @ts-ignore
+            window.location = { origin: "" };
+        } else if (!window.location.origin) {
+            // @ts-ignore
+            window.location.origin = "";
+        }
+    }
+}
 
 // Prevent the splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
@@ -18,11 +39,13 @@ export {
 
 export default function RootLayout() {
     const hasMounted = React.useRef(false);
-    const [isColorSchemeLoaded, setIsColorSchemeLoaded] = React.useState(false);
 
     const [fontsLoaded] = useFonts({});
 
     useEffect(() => {
+        // Initialize SQLite database on app start
+        initDatabase();
+
         if (fontsLoaded) {
             SplashScreen.hideAsync();
         }
@@ -36,27 +59,26 @@ export default function RootLayout() {
         if (Platform.OS === "web") {
             document.documentElement.classList.add("bg-background");
         }
-        setIsColorSchemeLoaded(true);
         hasMounted.current = true;
     }, []);
 
-    if (!isColorSchemeLoaded || !fontsLoaded) {
+    if (!fontsLoaded) {
         return null;
     }
 
     return (
-        <SafeAreaProvider>
-            <GestureHandlerRootView style={{ flex: 1 }}>
-                <Stack screenOptions={{ headerShown: false }}>
-                    <Stack.Screen name="index" />
-                </Stack>
-            </GestureHandlerRootView>
-            <StatusBar style="auto" />
-        </SafeAreaProvider>
+        <AuthProvider>
+            <SafeAreaProvider>
+                <GestureHandlerRootView style={{ flex: 1 }}>
+                    <Stack screenOptions={{ headerShown: false }}>
+                        <Stack.Screen name="index" />
+                        <Stack.Screen name="(onboarding)" />
+                        <Stack.Screen name="(tabs)" />
+                    </Stack>
+                </GestureHandlerRootView>
+                <StatusBar style="auto" />
+            </SafeAreaProvider>
+        </AuthProvider>
     );
 }
 
-const useIsomorphicLayoutEffect =
-    Platform.OS === "web" && typeof window === "undefined"
-        ? React.useEffect
-        : React.useLayoutEffect;
