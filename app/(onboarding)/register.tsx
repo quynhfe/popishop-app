@@ -9,14 +9,23 @@ export default function RegisterScreen() {
     const router = useRouter();
     const { register } = useAuth();
     const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
 
     const handleRegister = async () => {
         setError("");
+
+        // Validate password match
+        if (password !== confirmPassword) {
+            setError("Mật khẩu xác nhận không khớp");
+            return;
+        }
+
         setIsLoading(true);
         try {
             await register(name, email, password);
@@ -98,6 +107,29 @@ export default function RegisterScreen() {
                                     />
                                     <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
                                         {showPassword ? (
+                                            <EyeOff size={20} color="#9CA3AF" />
+                                        ) : (
+                                            <Eye size={20} color="#9CA3AF" />
+                                        )}
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+
+                            {/* Confirm Password */}
+                            <View className="w-full mb-5">
+                                <Text className="text-sm font-medium mb-2 pl-1 text-gray-700">Confirm Password</Text>
+                                <View className="flex-row items-center bg-gray-50 rounded-xl px-4 py-3">
+                                    <Lock size={20} color="#9CA3AF" />
+                                    <TextInput
+                                        className="flex-1 ml-3 text-dark"
+                                        placeholder="••••••••"
+                                        placeholderTextColor="#9CA3AF"
+                                        secureTextEntry={!showConfirmPassword}
+                                        value={confirmPassword}
+                                        onChangeText={setConfirmPassword}
+                                    />
+                                    <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)}>
+                                        {showConfirmPassword ? (
                                             <EyeOff size={20} color="#9CA3AF" />
                                         ) : (
                                             <Eye size={20} color="#9CA3AF" />

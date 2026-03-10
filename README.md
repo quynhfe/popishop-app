@@ -135,11 +135,12 @@ popishop-app/
   - SQLite: Lấy từ `users` table
 
 #### 4. **Register Screen** (`app/(onboarding)/register.tsx`)
-- Input: Full name, Email, Password
+- Input: Full name, Email, Password, Confirm Password
 - Validation kiểm tra:
   - Tất cả trường bắt buộc
   - Email hợp lệ
   - Mật khẩu >= 6 ký tự
+  - Confirm Password phải khớp với Password
   - Email chưa tồn tại
 - Auto-login sau khi đăng ký thành công
 - **CRUD Operation:** `authService.register(name, email, password)` - tạo record mới trong `users` table SQLite
