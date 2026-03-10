@@ -128,7 +128,7 @@ export default function HomeScreen() {
                         </View>
                         <TouchableOpacity onPress={() => router.push("/(tabs)/explore" as any)}>
                             <Text className="text-primary text-sm font-medium">See All</Text>
-                        </TouchableOpacity>p vào antigravity hoặc visual studio để
+                        </TouchableOpacity>
                     </View>
 
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
