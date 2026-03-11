@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, Image, ScrollView } from 'react-native';
+import { Platform, View, Text, TouchableOpacity, TextInput, Image, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Bell, Search, SlidersHorizontal, Zap, Heart, Star, Plus } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MOCK_PRODUCTS, Product } from '../../../data/mockData';
 import { useAuth } from '~/contexts/AuthContext';
-
 const categories = ['All', 'Instant', 'DSLR', 'Mirrorless', 'Accessories', 'Used'];
 
 export default function HomeScreen() {
@@ -49,24 +48,25 @@ export default function HomeScreen() {
       </View>
 
       {/* Search Bar — also fixed above scroll */}
-      <View className="px-4 py-2">
-        <View className="flex-row items-center gap-3 rounded-full border border-gray-100 bg-white px-4 py-3 shadow-sm">
-          <Search size={20} color="#9CA3AF" />
-          <TextInput
-            className="flex-1 text-sm text-dark"
-            placeholder="Search for your next camera..."
-            placeholderTextColor="#9CA3AF"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            style={{
-              textAlignVertical: 'center',
-              paddingVertical: 0,
-            }}
-          />
-          <TouchableOpacity>
-            <SlidersHorizontal size={20} color="#3B82F6" />
-          </TouchableOpacity>
-        </View>
+      <View className="mx-4 flex-row items-center gap-3 rounded-full border border-gray-100 bg-white px-4 py-2 shadow-sm">
+        <Search size={20} color="#9CA3AF" />
+        <TextInput
+          className="flex-1 items-center text-sm text-dark"
+          placeholder="Search for your next camera..."
+          placeholderTextColor="#9CA3AF"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          style={{
+            textAlignVertical: 'center',
+            paddingTop: 0,
+            paddingBottom: 0,
+            includeFontPadding: false,
+            lineHeight: Platform.OS === 'ios' ? 0 : undefined,
+          }}
+        />
+        <TouchableOpacity>
+          <SlidersHorizontal size={20} color="#3B82F6" />
+        </TouchableOpacity>
       </View>
 
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
