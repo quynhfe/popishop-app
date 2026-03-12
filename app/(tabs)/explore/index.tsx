@@ -8,12 +8,14 @@ const categories = [
     { id: 1, name: "Instant Cameras", icon: "📸", color: "bg-pink-100" },
     { id: 2, name: "DSLR", icon: "📷", color: "bg-blue-100" },
     { id: 3, name: "Mirrorless", icon: "🎥", color: "bg-purple-100" },
-    { id: 4, name: "Lenses", icon: "🔍", color: "bg-green-100" },
-    { id: 5, name: "Accessories", icon: "🎒", color: "bg-yellow-100" },
-    { id: 6, name: "Film & Paper", icon: "🎞️", color: "bg-orange-100" },
+    { id: 4, name: "Canon", icon: "📸", color: "bg-red-100" },
+    { id: 5, name: "Nikon", icon: "📷", color: "bg-orange-100" },
+    { id: 6, name: "Casio", icon: "🎞️", color: "bg-green-100" },
+    { id: 7, name: "Panasonic", icon: "🎥", color: "bg-cyan-100" },
+    { id: 8, name: "Accessories", icon: "🎒", color: "bg-yellow-100" },
 ];
 
-const recentSearches = ["Polaroid Now+", "Fujifilm Instax", "Canon EOS R5", "Camera Bag"];
+const recentSearches = ["Canon IXY", "Nikon Coolpix A100", "Panasonic Lumix", "Casio Exilim"];
 
 export default function ExploreScreen() {
     const router = useRouter();

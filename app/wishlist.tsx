@@ -5,6 +5,7 @@ import { Heart, Star, Plus } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import TopAppBar from "../components/TopAppBar";
 import { MOCK_PRODUCTS, Product } from "../data/mockData";
+import { getImageSource } from "~/utils/image";
 
 export default function WishlistScreen() {
     const router = useRouter();
@@ -41,7 +42,7 @@ export default function WishlistScreen() {
                                 >
                                     <View className="h-32 bg-gray-50 rounded-xl mb-3 items-center justify-center p-2">
                                         <Image
-                                            source={{ uri: product.image_url }}
+                                            source={getImageSource(product.image_url)}
                                             className="w-full h-full"
                                             resizeMode="contain"
                                         />

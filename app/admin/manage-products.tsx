@@ -5,6 +5,7 @@ import { Plus, Search, Edit, Trash2, MoreVertical } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import TopAppBar from "../../components/TopAppBar";
 import { MOCK_PRODUCTS } from "../../data/mockData";
+import { getImageSource } from "~/utils/image";
 
 export default function ManageProductsScreen() {
     const router = useRouter();
@@ -36,7 +37,7 @@ export default function ManageProductsScreen() {
                         >
                             <View className="w-20 h-20 bg-gray-50 rounded-xl p-2 shrink-0 items-center justify-center">
                                 <Image
-                                    source={{ uri: product.image_url }}
+                                    source={getImageSource(product.image_url)}
                                     className="w-full h-full"
                                     resizeMode="contain"
                                 />

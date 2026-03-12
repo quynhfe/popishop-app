@@ -5,13 +5,16 @@ import { Bell, Search, SlidersHorizontal, Zap, Heart, Star, Plus } from 'lucide-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MOCK_PRODUCTS, Product } from '../../../data/mockData';
 import { useAuth } from '~/contexts/AuthContext';
-const categories = ['All', 'Instant', 'DSLR', 'Mirrorless', 'Accessories', 'Used'];
+import { useCart } from '~/contexts/CartContext';
+import { getImageSource } from '~/utils/image';
+const categories = ['All', 'Instant', 'DSLR', 'Mirrorless', 'Canon', 'Nikon', 'Casio', 'Panasonic', 'Accessories'];
 
 export default function HomeScreen() {
   const router = useRouter();
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const { user } = useAuth();
+  const { addToCart } = useCart();
 
   const saleProducts = MOCK_PRODUCTS.filter((p: Product) => p.sale_price);
   const displayProducts =
@@ -147,7 +150,7 @@ export default function HomeScreen() {
                   </View>
                   <View className="mb-3 h-28 items-center justify-center rounded-xl bg-gray-50 p-2">
                     <Image
-                      source={{ uri: product.image_url }}
+                      source={getImageSource(product.image_url)}
                       className="h-full w-full"
                       resizeMode="contain"
                     />
@@ -163,7 +166,10 @@ export default function HomeScreen() {
                       ${product.price.toFixed(2)}
                     </Text>
                   </View>
-                  <TouchableOpacity className="w-full items-center rounded-xl bg-dark py-2">
+                  <TouchableOpacity
+                    className="w-full items-center rounded-xl bg-dark py-2"
+                    onPress={(e) => { e.stopPropagation?.(); addToCart(product); }}
+                  >
                     <Text className="text-sm font-semibold text-white">Add to Cart</Text>
                   </TouchableOpacity>
                 </TouchableOpacity>
@@ -187,7 +193,7 @@ export default function HomeScreen() {
                 </TouchableOpacity>
                 <View className="mb-3 h-32 items-center justify-center rounded-xl bg-gray-50 p-2">
                   <Image
-                    source={{ uri: product.image_url }}
+                    source={getImageSource(product.image_url)}
                     className="h-full w-full"
                     resizeMode="contain"
                   />
@@ -207,7 +213,10 @@ export default function HomeScreen() {
                   <Text className="text-lg font-bold text-dark">
                     ${(product.sale_price ?? product.price).toFixed(2)}
                   </Text>
-                  <TouchableOpacity className="h-8 w-8 items-center justify-center rounded-full bg-primary">
+                  <TouchableOpacity
+                    className="h-8 w-8 items-center justify-center rounded-full bg-primary"
+                    onPress={(e) => { e.stopPropagation?.(); addToCart(product); }}
+                  >
                     <Plus size={18} color="white" />
                   </TouchableOpacity>
                 </View>

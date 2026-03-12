@@ -4,6 +4,7 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { Heart, Star, Share2, ShoppingBag } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MOCK_PRODUCTS } from "../../data/mockData";
+import { getImageSource } from "~/utils/image";
 
 const colors = ["Black", "Silver", "White"];
 
@@ -44,7 +45,7 @@ export default function ProductDetailScreen() {
                 {/* Product Image */}
                 <View className="w-full h-96 bg-gray-100 items-center justify-center p-8 pt-24 rounded-b-[40px] shadow-sm">
                     <Image
-                        source={{ uri: product.image_url }}
+                        source={getImageSource(product.image_url)}
                         className="w-full h-full"
                         resizeMode="contain"
                     />

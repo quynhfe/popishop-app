@@ -1,7 +1,10 @@
 import { Tabs } from "expo-router";
 import { Home, Compass, ShoppingCart, Receipt, User } from "lucide-react-native";
+import { useCart } from "~/contexts/CartContext";
 
 export default function TabsLayout() {
+    const { totalItems } = useCart();
+
     return (
         <Tabs
             screenOptions={{
@@ -35,6 +38,14 @@ export default function TabsLayout() {
                 options={{
                     title: "Cart",
                     tabBarIcon: ({ color }) => <ShoppingCart size={24} color={color} />,
+                    tabBarBadge: totalItems > 0 ? totalItems : undefined,
+                    tabBarBadgeStyle: {
+                        backgroundColor: "#EF4444",
+                        fontSize: 11,
+                        minWidth: 18,
+                        height: 18,
+                        lineHeight: 18,
+                    },
                 }}
             />
             <Tabs.Screen

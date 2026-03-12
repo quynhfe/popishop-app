@@ -7,6 +7,7 @@ import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "../contexts/AuthContext";
+import { CartProvider } from "../contexts/CartContext";
 import { initDatabase } from "../services/database";
 import "../global.css";
 
@@ -68,16 +69,18 @@ export default function RootLayout() {
 
     return (
         <AuthProvider>
-            <SafeAreaProvider>
-                <GestureHandlerRootView style={{ flex: 1 }}>
-                    <Stack screenOptions={{ headerShown: false }}>
-                        <Stack.Screen name="index" />
-                        <Stack.Screen name="(onboarding)" />
-                        <Stack.Screen name="(tabs)" />
-                    </Stack>
-                </GestureHandlerRootView>
-                <StatusBar style="auto" />
-            </SafeAreaProvider>
+            <CartProvider>
+                <SafeAreaProvider>
+                    <GestureHandlerRootView style={{ flex: 1 }}>
+                        <Stack screenOptions={{ headerShown: false }}>
+                            <Stack.Screen name="index" />
+                            <Stack.Screen name="(onboarding)" />
+                            <Stack.Screen name="(tabs)" />
+                        </Stack>
+                    </GestureHandlerRootView>
+                    <StatusBar style="auto" />
+                </SafeAreaProvider>
+            </CartProvider>
         </AuthProvider>
     );
 }
