@@ -1,4 +1,5 @@
 import { getDatabase } from './connection';
+import { MOCK_PRODUCTS } from '~/data/mockData';
 
 export interface DBOrder {
   id: number;
@@ -69,13 +70,25 @@ export function getUserOrdersWithItems(userId: number): OrderWithItems[] {
   );
 
   return orders.map((order) => {
-    const items = db.getAllSync<OrderItem>(
-      `SELECT oi.id, oi.product_id, oi.quantity, oi.price, p.name, p.image_url 
-             FROM order_items oi
-             JOIN products p ON oi.product_id = p.id
-             WHERE oi.order_id = ?`,
+    // Lấy order_items thuần từ SQLite, không JOIN với products
+    const rawItems = db.getAllSync<{ id: number; product_id: number; quantity: number; price: number }>(
+      `SELECT id, product_id, quantity, price FROM order_items WHERE order_id = ?`,
       [order.id]
     );
+
+    // Map thông tin từ MOCK_PRODUCTS (bộ nhớ ảo)
+    const items: OrderItem[] = rawItems.map((item) => {
+      const p = MOCK_PRODUCTS.find((mp) => mp.id === String(item.product_id));
+      return {
+        id: item.id,
+        product_id: item.product_id,
+        quantity: item.quantity,
+        price: item.price,
+        name: p ? p.name : 'Unknown Product',
+        image_url: p ? p.image_url : null,
+      };
+    });
+
     return { ...order, items };
   });
 }

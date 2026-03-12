@@ -15,11 +15,7 @@ import { Camera, Image as ImageIcon, DollarSign, Tag, AlignLeft, Layers } from "
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
 import TopAppBar from "../../../components/TopAppBar";
-import {
-    getProductById,
-    insertProduct,
-    updateProduct,
-} from "../../../services/database";
+import { MOCK_PRODUCTS, Product } from "~/data/mockData";
 import { getImageSource } from "~/utils/image";
 
 export default function AddEditProductScreen() {
@@ -37,22 +33,27 @@ export default function AddEditProductScreen() {
     const [imageUrl, setImageUrl] = useState("");
     const [loading, setLoading] = useState(false);
 
-    // Load product data from DB when editing
+    // Load product data from MOCK_PRODUCTS when editing
     useEffect(() => {
         if (isEditing) {
-            const product = getProductById(Number(id));
+            const product = MOCK_PRODUCTS.find((p) => p.id === id);
             if (product) {
                 setName(product.name);
                 setPrice(product.price.toString());
                 setSalePrice(product.sale_price?.toString() ?? "");
                 setCategory(product.category ?? "");
                 setBrand(product.brand ?? "");
-                setStock(product.stock.toString());
+                setStock(product.inStock ? "100" : "0");
                 setDescription(product.description ?? "");
-                setImageUrl(product.image_url ?? "");
+                // Handle local vs remote image
+                if (typeof product.image_url === "number") {
+                    setImageUrl(""); // Local assets can't easily be converted to string URLs for editing
+                } else {
+                    setImageUrl(product.image_url ?? "");
+                }
             }
         }
-    }, [id]);
+    }, [id, isEditing]);
 
     const handleSave = () => {
         // Validation
@@ -68,24 +69,34 @@ export default function AddEditProductScreen() {
         setLoading(true);
 
         try {
-            const productData = {
+            const productData: Product = {
+                id: isEditing ? id : Date.now().toString(),
                 name: name.trim(),
                 brand: brand.trim() || undefined,
-                category: category || undefined,
+                category: category || "Uncategorized",
                 description: description.trim() || undefined,
                 price: Number(price),
                 sale_price: salePrice ? Number(salePrice) : null,
-                stock: stock ? Number(stock) : 0,
-                image_url: imageUrl.trim() || undefined,
+                inStock: stock ? Number(stock) > 0 : true,
+                image_url: imageUrl.trim() || require("../../../assets/CanonIXY.jpg"), // default static image
+                rating: 5.0,
+                reviews: 0,
+                colors: ["Black"],
             };
 
             if (isEditing) {
-                updateProduct(Number(id), productData);
+                const idx = MOCK_PRODUCTS.findIndex((p) => p.id === id);
+                if (idx !== -1) {
+                    productData.rating = MOCK_PRODUCTS[idx].rating;
+                    productData.reviews = MOCK_PRODUCTS[idx].reviews;
+                    productData.image_url = imageUrl.trim() ? imageUrl.trim() : MOCK_PRODUCTS[idx].image_url;
+                    MOCK_PRODUCTS[idx] = productData;
+                }
                 Alert.alert("Success", "Product updated successfully!", [
                     { text: "OK", onPress: () => router.back() },
                 ]);
             } else {
-                insertProduct(productData);
+                MOCK_PRODUCTS.unshift(productData);
                 Alert.alert("Success", "Product added successfully!", [
                     { text: "OK", onPress: () => router.back() },
                 ]);
@@ -114,9 +125,7 @@ export default function AddEditProductScreen() {
                     {/* Image Preview / Upload */}
                     <View className="mb-6">
                         <Text className="text-sm font-bold text-dark mb-2">Product Image</Text>
-                        <View
-                            className="w-full h-40 bg-white border-2 border-dashed border-gray-200 rounded-2xl items-center justify-center overflow-hidden"
-                        >
+                        <View className="w-full h-40 bg-white border-2 border-dashed border-gray-200 rounded-2xl items-center justify-center overflow-hidden">
                             {imageUrl ? (
                                 <Image
                                     source={getImageSource(imageUrl)}
@@ -129,6 +138,11 @@ export default function AddEditProductScreen() {
                                     <Text className="text-sm font-medium text-gray-400 mt-2">
                                         Enter image URL below
                                     </Text>
+                                    {isEditing && (
+                                        <Text className="text-xs text-gray-400 mt-1">
+                                            (Using original static image)
+                                        </Text>
+                                    )}
                                 </View>
                             )}
                         </View>

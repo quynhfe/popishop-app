@@ -2,22 +2,21 @@ import { useState, useCallback } from "react";
 import { View, Text, TouchableOpacity, Image, ScrollView, TextInput, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router";
-import { Plus, Search, Edit, Trash2, MoreVertical } from "lucide-react-native";
+import { Plus, Search, Edit, Trash2 } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import TopAppBar from "../../../components/TopAppBar";
-import { getAllProductsAdmin, deleteProduct, DBProduct } from "../../../services/database";
+import { MOCK_PRODUCTS, Product } from "~/data/mockData";
 import { getImageSource } from "~/utils/image";
 
 export default function ManageProductsScreen() {
     const router = useRouter();
     const [searchQuery, setSearchQuery] = useState("");
-    const [products, setProducts] = useState<DBProduct[]>([]);
+    const [products, setProducts] = useState<Product[]>([]);
 
-    // Reload products from DB every time the screen focuses
+    // Reload products from memory array every time the screen focuses
     useFocusEffect(
         useCallback(() => {
-            const data = getAllProductsAdmin();
-            setProducts(data);
+            setProducts([...MOCK_PRODUCTS]);
         }, [])
     );
 
@@ -25,7 +24,7 @@ export default function ManageProductsScreen() {
         p.name.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    const handleDelete = (product: DBProduct) => {
+    const handleDelete = (product: Product) => {
         Alert.alert(
             "Delete Product",
             `Are you sure you want to delete "${product.name}"?`,
@@ -35,8 +34,11 @@ export default function ManageProductsScreen() {
                     text: "Delete",
                     style: "destructive",
                     onPress: () => {
-                        deleteProduct(product.id);
-                        setProducts((prev) => prev.filter((p) => p.id !== product.id));
+                        const idx = MOCK_PRODUCTS.findIndex((p) => p.id === product.id);
+                        if (idx !== -1) {
+                            MOCK_PRODUCTS.splice(idx, 1);
+                        }
+                        setProducts([...MOCK_PRODUCTS]);
                     },
                 },
             ]
@@ -74,7 +76,7 @@ export default function ManageProductsScreen() {
                             >
                                 <View className="w-20 h-20 bg-gray-50 rounded-xl p-2 shrink-0 items-center justify-center">
                                     <Image
-                                        source={getImageSource(product.image_url ?? "")}
+                                        source={getImageSource(product.image_url)}
                                         className="w-full h-full"
                                         resizeMode="contain"
                                     />
@@ -89,7 +91,7 @@ export default function ManageProductsScreen() {
                                         </Text>
                                     </View>
                                     <Text className="text-xs text-gray-500 mt-1">
-                                        Stock: {product.stock}
+                                        Status: {product.inStock ? "In Stock" : "Out of Stock"}
                                     </Text>
                                     <View className="flex-row items-center justify-between mt-2">
                                         <View className="flex-row items-center gap-2">
@@ -102,25 +104,21 @@ export default function ManageProductsScreen() {
                                                 </Text>
                                             )}
                                         </View>
-                                        <View className="flex-row gap-2">
-                                            <TouchableOpacity
-                                                onPress={() =>
-                                                    router.push(
-                                                        `/admin/product/${product.id}` as any
-                                                    )
-                                                }
-                                                className="w-8 h-8 bg-blue-50 rounded-full items-center justify-center"
-                                            >
-                                                <Edit size={14} color="#3B82F6" />
-                                            </TouchableOpacity>
-                                            <TouchableOpacity
-                                                onPress={() => handleDelete(product)}
-                                                className="w-8 h-8 bg-red-50 rounded-full items-center justify-center"
-                                            >
-                                                <Trash2 size={14} color="#FF6B6B" />
-                                            </TouchableOpacity>
-                                        </View>
                                     </View>
+                                </View>
+                                <View className="justify-between items-end border-l border-gray-100 pl-3">
+                                    <TouchableOpacity
+                                        onPress={() => router.push(`/admin/product/${product.id}`)}
+                                        className="w-8 h-8 items-center justify-center bg-blue-50 rounded-full"
+                                    >
+                                        <Edit size={16} color="#3B82F6" />
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        onPress={() => handleDelete(product)}
+                                        className="w-8 h-8 items-center justify-center bg-red-50 rounded-full"
+                                    >
+                                        <Trash2 size={16} color="#EF4444" />
+                                    </TouchableOpacity>
                                 </View>
                             </View>
                         ))
@@ -128,13 +126,14 @@ export default function ManageProductsScreen() {
                 </View>
             </ScrollView>
 
-            <TouchableOpacity
-                onPress={() => router.push("/admin/product/new" as any)}
-                activeOpacity={0.8}
-                className="absolute bottom-6 right-6 w-14 h-14 bg-primary rounded-full items-center justify-center shadow-lg"
-            >
-                <Plus size={24} color="white" />
-            </TouchableOpacity>
+            <View className="absolute bottom-6 right-6">
+                <TouchableOpacity
+                    onPress={() => router.push("/admin/product/new")}
+                    className="w-14 h-14 bg-primary rounded-full items-center justify-center shadow-lg"
+                >
+                    <Plus size={24} color="white" />
+                </TouchableOpacity>
+            </View>
         </SafeAreaView>
     );
 }
