@@ -40,10 +40,15 @@ export default function LoginScreen() {
     setError('');
     setIsLoading(true);
     try {
-      await login(email, password);
+      const loggedInUser = await login(email, password);
       // Save remember me status
       await authService.setRememberMeStatus(email, rememberMe);
-      router.replace('/(tabs)/home' as any);
+      
+      if (loggedInUser.role === 'admin') {
+        router.replace('/admin/(tabs)/dashboard' as any);
+      } else {
+        router.replace('/(tabs)/home' as any);
+      }
     } catch (err: any) {
       setError(err.message || 'Login failed');
     } finally {

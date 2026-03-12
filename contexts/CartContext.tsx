@@ -98,7 +98,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setCartItems((prev) => prev.filter((item) => item.id !== id));
       try {
         removeFromCartDB(user.id, parseInt(id));
-      } catch (e) {}
+      } catch (e) { }
     },
     [user]
   );
@@ -116,7 +116,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       );
       try {
         updateCartQuantityDB(user.id, parseInt(id), delta);
-      } catch (e) {}
+      } catch (e) { }
     },
     [user]
   );
@@ -126,7 +126,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setCartItems([]);
     try {
       clearCartDB(user.id);
-    } catch (e) {}
+    } catch (e) { }
   }, [user]);
 
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);

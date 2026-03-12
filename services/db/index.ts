@@ -95,7 +95,11 @@ export function initDatabase(): void {
         FOREIGN KEY(product_id) REFERENCES products(id),
         UNIQUE(user_id, product_id)
     );
+    
+    INSERT OR IGNORE INTO users (name, email, password, role) 
+    VALUES ('Admin', 'admin@gmail.com', 'admin123123', 'admin');
     `);
 
-  seedProducts(database);
+  // Đã xóa mock products, comment lại hàm seed để không tự động chèn dữ liệu
+  // seedProducts(database);
 }

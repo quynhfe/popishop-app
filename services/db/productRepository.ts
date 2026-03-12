@@ -22,6 +22,17 @@ export function getAllProducts(): DBProduct[] {
   return database.getAllSync<DBProduct>('SELECT * FROM products WHERE is_active = 1');
 }
 
+export function getAllProductsAdmin(): DBProduct[] {
+  const database = getDatabase();
+  return database.getAllSync<DBProduct>('SELECT * FROM products WHERE is_active = 1 ORDER BY created_at DESC');
+}
+
+export function getProductCount(): number {
+  const database = getDatabase();
+  const result = database.getFirstSync<{ count: number }>('SELECT COUNT(*) as count FROM products WHERE is_active = 1');
+  return result?.count ?? 0;
+}
+
 export function getProductById(id: number): DBProduct | null {
   const database = getDatabase();
   return database.getFirstSync<DBProduct>('SELECT * FROM products WHERE id = ?', [id]) ?? null;

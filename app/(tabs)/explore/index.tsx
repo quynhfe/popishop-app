@@ -218,10 +218,10 @@ export default function ExploreScreen() {
                 selectedBrands.length > 0 ||
                 minPrice ||
                 maxPrice) && (
-                <TouchableOpacity onPress={resetFilters}>
-                  <Text className="text-sm font-medium text-coral">Clear Filters</Text>
-                </TouchableOpacity>
-              )}
+                  <TouchableOpacity onPress={resetFilters}>
+                    <Text className="text-sm font-medium text-coral">Clear Filters</Text>
+                  </TouchableOpacity>
+                )}
             </View>
 
             {filteredProducts.length === 0 ? (

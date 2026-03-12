@@ -7,7 +7,7 @@ interface AuthContextType {
     token: string | null;
     isLoading: boolean;
     isAuthenticated: boolean;
-    login: (email: string, password: string) => Promise<void>;
+    login: (email: string, password: string) => Promise<User>;
     register: (name: string, email: string, password: string) => Promise<void>;
     logout: () => Promise<void>;
 }
@@ -43,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const result = await authService.login(email, password);
         setToken(result.token);
         setUser(result.user);
+        return result.user;
     }, []);
 
     const register = useCallback(

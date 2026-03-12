@@ -84,3 +84,178 @@ export function updateOrderStatus(orderId: number, status: string): void {
   const db = getDatabase();
   db.runSync('UPDATE orders SET status = ? WHERE id = ?', [status, orderId]);
 }
+
+// ─── Admin Queries ───────────────────────────────────────────
+
+export interface AdminOrder extends DBOrder {
+  customer_name: string;
+  customer_email: string;
+  item_count: number;
+}
+
+/**
+ * Get all orders for admin with customer info
+ */
+export function getAllOrders(): AdminOrder[] {
+  const db = getDatabase();
+  return db.getAllSync<AdminOrder>(
+    `SELECT o.*, 
+            COALESCE(u.name, 'Guest') as customer_name,
+            COALESCE(u.email, '') as customer_email,
+            (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) as item_count
+     FROM orders o
+     LEFT JOIN users u ON o.user_id = u.id
+     ORDER BY o.created_at DESC`
+  );
+}
+
+/**
+ * Get recent orders for admin dashboard
+ */
+export function getRecentOrdersForAdmin(limit: number = 5): AdminOrder[] {
+  const db = getDatabase();
+  return db.getAllSync<AdminOrder>(
+    `SELECT o.*, 
+            COALESCE(u.name, 'Guest') as customer_name,
+            COALESCE(u.email, '') as customer_email,
+            (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) as item_count
+     FROM orders o
+     LEFT JOIN users u ON o.user_id = u.id
+     ORDER BY o.created_at DESC
+     LIMIT ?`,
+    [limit]
+  );
+}
+
+/**
+ * Get total revenue filtered by time range
+ */
+export function getRevenueByRange(range: 'today' | 'week' | 'month' | 'year'): number {
+  const db = getDatabase();
+  let dateFilter: string;
+
+  switch (range) {
+    case 'today':
+      dateFilter = "date(o.created_at) = date('now')";
+      break;
+    case 'week':
+      dateFilter = "o.created_at >= date('now', '-7 days')";
+      break;
+    case 'month':
+      dateFilter = "o.created_at >= date('now', '-1 month')";
+      break;
+    case 'year':
+      dateFilter = "o.created_at >= date('now', '-1 year')";
+      break;
+  }
+
+  const result = db.getFirstSync<{ total: number | null }>(
+    `SELECT SUM(total) as total FROM orders o
+     WHERE (status = 'Delivered' OR status = 'Completed' OR status = 'Processing')
+     AND ${dateFilter}`
+  );
+  return result?.total ?? 0;
+}
+
+/**
+ * Get order count filtered by time range
+ */
+export function getOrderCountByRange(range: 'today' | 'week' | 'month' | 'year'): number {
+  const db = getDatabase();
+  let dateFilter: string;
+
+  switch (range) {
+    case 'today':
+      dateFilter = "date(created_at) = date('now')";
+      break;
+    case 'week':
+      dateFilter = "created_at >= date('now', '-7 days')";
+      break;
+    case 'month':
+      dateFilter = "created_at >= date('now', '-1 month')";
+      break;
+    case 'year':
+      dateFilter = "created_at >= date('now', '-1 year')";
+      break;
+  }
+
+  const result = db.getFirstSync<{ count: number }>(
+    `SELECT COUNT(*) as count FROM orders WHERE ${dateFilter}`
+  );
+  return result?.count ?? 0;
+}
+
+/**
+ * Get total order count
+ */
+export function getOrderCount(): number {
+  const db = getDatabase();
+  const result = db.getFirstSync<{ count: number }>('SELECT COUNT(*) as count FROM orders');
+  return result?.count ?? 0;
+}
+
+/**
+ * Get unique customer count
+ */
+export function getCustomerCount(): number {
+  const db = getDatabase();
+  const result = db.getFirstSync<{ count: number }>(
+    'SELECT COUNT(DISTINCT user_id) as count FROM orders WHERE user_id IS NOT NULL'
+  );
+  return result?.count ?? 0;
+}
+
+/**
+ * Get total revenue from all completed orders
+ */
+export function getTotalRevenue(): number {
+  const db = getDatabase();
+  const result = db.getFirstSync<{ total: number | null }>(
+    "SELECT SUM(total) as total FROM orders WHERE status IN ('Delivered', 'Completed', 'Processing')"
+  );
+  return result?.total ?? 0;
+}
+
+/**
+ * Get daily revenue for the last 7 days (for chart)
+ */
+export function getDailyRevenueForWeek(): { day: string; revenue: number }[] {
+  const db = getDatabase();
+  return db.getAllSync<{ day: string; revenue: number }>(
+    `SELECT strftime('%w', created_at) as day, 
+            COALESCE(SUM(total), 0) as revenue
+     FROM orders 
+     WHERE created_at >= date('now', '-7 days')
+       AND status IN ('Delivered', 'Completed', 'Processing')
+     GROUP BY strftime('%w', created_at)
+     ORDER BY day`
+  );
+}
+
+/**
+ * Get customer count filtered by time range
+ */
+export function getCustomerCountByRange(range: 'today' | 'week' | 'month' | 'year'): number {
+  const db = getDatabase();
+  let dateFilter: string;
+
+  switch (range) {
+    case 'today':
+      dateFilter = "date(created_at) = date('now')";
+      break;
+    case 'week':
+      dateFilter = "created_at >= date('now', '-7 days')";
+      break;
+    case 'month':
+      dateFilter = "created_at >= date('now', '-1 month')";
+      break;
+    case 'year':
+      dateFilter = "created_at >= date('now', '-1 year')";
+      break;
+  }
+
+  const result = db.getFirstSync<{ count: number }>(
+    `SELECT COUNT(DISTINCT user_id) as count FROM orders WHERE user_id IS NOT NULL AND ${dateFilter}`
+  );
+  return result?.count ?? 0;
+}

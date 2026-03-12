@@ -1,9 +1,16 @@
-import { Tabs } from "expo-router";
+import { Tabs, Redirect } from "expo-router";
 import { Home, Compass, ShoppingCart, Receipt, User } from "lucide-react-native";
 import { useCart } from "~/contexts/CartContext";
+import { useAuth } from "~/contexts/AuthContext";
 
 export default function TabsLayout() {
     const { totalItems } = useCart();
+    const { user, isAuthenticated } = useAuth();
+
+    // Route guard: admin users cannot access user tabs
+    if (isAuthenticated && user?.role === "admin") {
+        return <Redirect href="/admin/(tabs)/dashboard" />;
+    }
 
     return (
         <Tabs

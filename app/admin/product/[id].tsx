@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
     View,
     Text,
@@ -8,40 +8,94 @@ import {
     ScrollView,
     KeyboardAvoidingView,
     Platform,
+    Alert,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { Camera, Image as ImageIcon, DollarSign, Tag, AlignLeft, Layers } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
 import TopAppBar from "../../../components/TopAppBar";
+import {
+    getProductById,
+    insertProduct,
+    updateProduct,
+} from "../../../services/database";
+import { getImageSource } from "~/utils/image";
 
 export default function AddEditProductScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const isEditing = id && id !== "new";
     const router = useRouter();
 
-    const [name, setName] = useState(isEditing ? "Polaroid Now+ Gen 2" : "");
-    const [price, setPrice] = useState(isEditing ? "149.99" : "");
-    const [salePrice, setSalePrice] = useState(isEditing ? "129.99" : "");
-    const [category, setCategory] = useState(isEditing ? "Instant" : "");
-    const [stock, setStock] = useState(isEditing ? "24" : "");
-    const [description, setDescription] = useState(
-        isEditing
-            ? "Connect to create more. The Polaroid Now+ Generation 2 analog instant camera connects to the Polaroid App via Bluetooth®."
-            : ""
-    );
+    const [name, setName] = useState("");
+    const [price, setPrice] = useState("");
+    const [salePrice, setSalePrice] = useState("");
+    const [category, setCategory] = useState("");
+    const [brand, setBrand] = useState("");
+    const [stock, setStock] = useState("");
+    const [description, setDescription] = useState("");
+    const [imageUrl, setImageUrl] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    // Load product data from DB when editing
+    useEffect(() => {
+        if (isEditing) {
+            const product = getProductById(Number(id));
+            if (product) {
+                setName(product.name);
+                setPrice(product.price.toString());
+                setSalePrice(product.sale_price?.toString() ?? "");
+                setCategory(product.category ?? "");
+                setBrand(product.brand ?? "");
+                setStock(product.stock.toString());
+                setDescription(product.description ?? "");
+                setImageUrl(product.image_url ?? "");
+            }
+        }
+    }, [id]);
 
     const handleSave = () => {
-        // Mock save
-        console.log("Saved product", {
-            name,
-            price,
-            salePrice,
-            category,
-            stock,
-            description,
-        });
-        router.back();
+        // Validation
+        if (!name.trim()) {
+            Alert.alert("Error", "Product name is required");
+            return;
+        }
+        if (!price || isNaN(Number(price)) || Number(price) <= 0) {
+            Alert.alert("Error", "Please enter a valid price");
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            const productData = {
+                name: name.trim(),
+                brand: brand.trim() || undefined,
+                category: category || undefined,
+                description: description.trim() || undefined,
+                price: Number(price),
+                sale_price: salePrice ? Number(salePrice) : null,
+                stock: stock ? Number(stock) : 0,
+                image_url: imageUrl.trim() || undefined,
+            };
+
+            if (isEditing) {
+                updateProduct(Number(id), productData);
+                Alert.alert("Success", "Product updated successfully!", [
+                    { text: "OK", onPress: () => router.back() },
+                ]);
+            } else {
+                insertProduct(productData);
+                Alert.alert("Success", "Product added successfully!", [
+                    { text: "OK", onPress: () => router.back() },
+                ]);
+            }
+        } catch (error) {
+            console.error("Save product error:", error);
+            Alert.alert("Error", "Failed to save product. Please try again.");
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -57,18 +111,15 @@ export default function AddEditProductScreen() {
                     contentContainerStyle={{ paddingBottom: 100 }}
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Image Upload */}
+                    {/* Image Preview / Upload */}
                     <View className="mb-6">
                         <Text className="text-sm font-bold text-dark mb-2">Product Image</Text>
-                        <TouchableOpacity
-                            activeOpacity={0.7}
-                            className="w-full h-40 bg-white border-2 border-dashed border-gray-200 rounded-2xl items-center justify-center"
+                        <View
+                            className="w-full h-40 bg-white border-2 border-dashed border-gray-200 rounded-2xl items-center justify-center overflow-hidden"
                         >
-                            {isEditing ? (
+                            {imageUrl ? (
                                 <Image
-                                    source={{
-                                        uri: "https://lh3.googleusercontent.com/aida-public/AB6AXuAgyMWMTqsO9d875a6Ljd7BZBEARyk2-23S7RS27K0BUrTQeJqdTukirIaa2MFzteTP9YV2M4InQVoDGS5_DYpOm9pNbt9Rge8GmldfDo2SHIE_5iuqlrWClVDstWopHEM8UlTZR2KnS8XzNuQrEolFdxoONdMbu0VUqMCKmO9BFPvhtaZhbwVj3J5JwM2CWviHmjzWcVpeMce_m5edBPMqBsnbQpHOlwRyOLZspjH-ysoRgJOUlzX3EneM9QjmsNVBe9Hu8Ixbf6E",
-                                    }}
+                                    source={getImageSource(imageUrl)}
                                     className="w-full h-full"
                                     resizeMode="contain"
                                 />
@@ -76,24 +127,52 @@ export default function AddEditProductScreen() {
                                 <View className="items-center">
                                     <ImageIcon size={32} color="#9CA3AF" />
                                     <Text className="text-sm font-medium text-gray-400 mt-2">
-                                        Tap to upload image
+                                        Enter image URL below
                                     </Text>
                                 </View>
                             )}
-                        </TouchableOpacity>
+                        </View>
+                        {/* Image URL Input */}
+                        <View className="flex-row items-center bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm mt-3">
+                            <ImageIcon size={20} color="#9CA3AF" />
+                            <TextInput
+                                className="flex-1 ml-3 text-dark"
+                                value={imageUrl}
+                                onChangeText={setImageUrl}
+                                placeholder="Image URL (e.g. https://...)"
+                                placeholderTextColor="#9CA3AF"
+                                autoCapitalize="none"
+                            />
+                        </View>
                     </View>
 
                     <View className="gap-5">
                         {/* Name */}
                         <View>
-                            <Text className="text-sm font-bold text-dark mb-2">Product Name</Text>
+                            <Text className="text-sm font-bold text-dark mb-2">Product Name *</Text>
                             <View className="flex-row items-center bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm">
                                 <Camera size={20} color="#9CA3AF" />
                                 <TextInput
                                     className="flex-1 ml-3 text-dark"
                                     value={name}
                                     onChangeText={setName}
-                                    placeholder="e.g. Polaroid Now+"
+                                    placeholder="e.g. Canon PowerShot"
+                                    placeholderTextColor="#9CA3AF"
+                                />
+                            </View>
+                        </View>
+
+                        {/* Brand */}
+                        <View>
+                            <Text className="text-sm font-bold text-dark mb-2">Brand</Text>
+                            <View className="flex-row items-center bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm">
+                                <Tag size={20} color="#9CA3AF" />
+                                <TextInput
+                                    className="flex-1 ml-3 text-dark"
+                                    value={brand}
+                                    onChangeText={setBrand}
+                                    placeholder="e.g. Canon, Nikon..."
+                                    placeholderTextColor="#9CA3AF"
                                 />
                             </View>
                         </View>
@@ -101,7 +180,7 @@ export default function AddEditProductScreen() {
                         {/* Prices */}
                         <View className="flex-row gap-4">
                             <View className="flex-1">
-                                <Text className="text-sm font-bold text-dark mb-2">Price</Text>
+                                <Text className="text-sm font-bold text-dark mb-2">Price *</Text>
                                 <View className="flex-row items-center bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm">
                                     <DollarSign size={20} color="#9CA3AF" />
                                     <TextInput
@@ -110,6 +189,7 @@ export default function AddEditProductScreen() {
                                         onChangeText={setPrice}
                                         keyboardType="decimal-pad"
                                         placeholder="0.00"
+                                        placeholderTextColor="#9CA3AF"
                                     />
                                 </View>
                             </View>
@@ -123,6 +203,7 @@ export default function AddEditProductScreen() {
                                         onChangeText={setSalePrice}
                                         keyboardType="decimal-pad"
                                         placeholder="Optional"
+                                        placeholderTextColor="#9CA3AF"
                                     />
                                 </View>
                             </View>
@@ -139,10 +220,12 @@ export default function AddEditProductScreen() {
                                         style={{ marginLeft: 8 }}
                                     >
                                         <Picker.Item label="Select" value="" color="#9CA3AF" />
-                                        <Picker.Item label="Instant" value="Instant" />
-                                        <Picker.Item label="DSLR" value="DSLR" />
-                                        <Picker.Item label="Mirrorless" value="Mirrorless" />
-                                        <Picker.Item label="Accessories" value="Accessories" />
+                                        <Picker.Item label="Canon" value="Canon" />
+                                        <Picker.Item label="Nikon" value="Nikon" />
+                                        <Picker.Item label="Casio" value="Casio" />
+                                        <Picker.Item label="Panasonic" value="Panasonic" />
+                                        <Picker.Item label="Fujifilm" value="Fujifilm" />
+                                        <Picker.Item label="Other" value="Other" />
                                     </Picker>
                                 </View>
                             </View>
@@ -156,6 +239,7 @@ export default function AddEditProductScreen() {
                                         onChangeText={setStock}
                                         keyboardType="number-pad"
                                         placeholder="0"
+                                        placeholderTextColor="#9CA3AF"
                                     />
                                 </View>
                             </View>
@@ -173,6 +257,7 @@ export default function AddEditProductScreen() {
                                     multiline={true}
                                     numberOfLines={4}
                                     placeholder="Product description..."
+                                    placeholderTextColor="#9CA3AF"
                                     textAlignVertical="top"
                                 />
                             </View>
@@ -182,10 +267,15 @@ export default function AddEditProductScreen() {
                         <TouchableOpacity
                             onPress={handleSave}
                             activeOpacity={0.8}
-                            className="w-full bg-primary py-4 rounded-2xl items-center shadow-lg mt-4"
+                            disabled={loading}
+                            className={`w-full py-4 rounded-2xl items-center shadow-lg mt-4 ${loading ? "bg-gray-400" : "bg-primary"}`}
                         >
                             <Text className="text-white font-bold text-lg">
-                                {isEditing ? "Update Product" : "Add Product"}
+                                {loading
+                                    ? "Saving..."
+                                    : isEditing
+                                      ? "Update Product"
+                                      : "Add Product"}
                             </Text>
                         </TouchableOpacity>
                     </View>

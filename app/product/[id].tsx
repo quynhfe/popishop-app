@@ -119,9 +119,8 @@ export default function ProductDetailScreen() {
                     <TouchableOpacity
                       key={color}
                       onPress={() => setSelectedColor(color)}
-                      className={`h-12 w-12 items-center justify-center rounded-full ${
-                        isSelected ? 'border-2 border-primary' : 'border border-transparent'
-                      }`}>
+                      className={`h-12 w-12 items-center justify-center rounded-full ${isSelected ? 'border-2 border-primary' : 'border border-transparent'
+                        }`}>
                       <View
                         className="h-9 w-9 rounded-full border border-gray-200 shadow-sm"
                         style={{ backgroundColor: hexCode }}
