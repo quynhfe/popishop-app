@@ -1,98 +1,170 @@
-import { useState } from "react";
-import { View, Text, TouchableOpacity, Image, ScrollView } from "react-native";
-import { useRouter } from "expo-router";
-import { Heart, Star, Plus } from "lucide-react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import TopAppBar from "../components/TopAppBar";
-import { MOCK_PRODUCTS, Product } from "../data/mockData";
-import { getImageSource } from "~/utils/image";
+import { useState } from 'react';
+import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Heart } from 'lucide-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useWishlist } from '~/contexts/WishlistContext';
+import { Product, MOCK_PRODUCTS } from '~/data/mockData';
+import ProductCard from '~/components/ProductCard';
+import SearchBar from '~/components/SearchBar';
+import ConfirmDialog from '~/components/ConfirmDialog';
+import FilterModal from '~/components/FilterModal';
+
+const AVAILABLE_COLORS = Array.from(new Set(MOCK_PRODUCTS.flatMap((p) => p.colors || [])));
+const AVAILABLE_BRANDS = Array.from(
+  new Set(MOCK_PRODUCTS.map((p) => p.brand).filter(Boolean))
+) as string[];
+const DYNAMIC_CATEGORIES = Array.from(new Set(MOCK_PRODUCTS.map((p) => p.category)));
 
 export default function WishlistScreen() {
-    const router = useRouter();
-    // Thay fetch /api/products bằng mock data
-    const [wishlist, setWishlist] = useState<Product[]>(MOCK_PRODUCTS.slice(0, 4));
+  const router = useRouter();
+  const { wishlist, removeFromWishlist } = useWishlist();
 
-    const removeFromWishlist = (id: string) => {
-        setWishlist(wishlist.filter((item) => item.id !== id));
-    };
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isFilterVisible, setFilterVisible] = useState(false);
+  const [productToRemove, setProductToRemove] = useState<Product | null>(null);
 
-    return (
-        <SafeAreaView className="flex-1 bg-background">
-            <TopAppBar title="My Wishlist" showBack={true} />
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
 
-            <ScrollView className="flex-1 px-4 py-4" showsVerticalScrollIndicator={false}>
-                {wishlist.length > 0 ? (
-                    <View className="flex-row flex-wrap gap-4">
-                        {wishlist.map((product) => (
-                            <View
-                                key={product.id}
-                                className="bg-white rounded-2xl p-3 shadow-sm border border-gray-100"
-                                style={{ width: "47%" }}
-                            >
-                                {/* Remove from wishlist */}
-                                <TouchableOpacity
-                                    onPress={() => removeFromWishlist(product.id)}
-                                    className="absolute top-3 right-3 z-10 w-8 h-8 bg-white/80 rounded-full items-center justify-center"
-                                >
-                                    <Heart size={18} color="#FF6B6B" fill="#FF6B6B" />
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    onPress={() => router.push(`/product/${product.id}` as any)}
-                                >
-                                    <View className="h-32 bg-gray-50 rounded-xl mb-3 items-center justify-center p-2">
-                                        <Image
-                                            source={getImageSource(product.image_url)}
-                                            className="w-full h-full"
-                                            resizeMode="contain"
-                                        />
-                                    </View>
-                                    <View className="flex-row items-center gap-1 mb-1">
-                                        <Star size={14} color="#EAB308" fill="#EAB308" />
-                                        <Text className="text-xs font-medium text-gray-700">
-                                            {product.rating}
-                                        </Text>
-                                    </View>
-                                    <Text
-                                        className="font-medium text-sm mb-1 leading-tight text-dark"
-                                        numberOfLines={2}
-                                    >
-                                        {product.name}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <View className="flex-row items-center justify-between mt-2">
-                                    <Text className="font-bold text-lg text-dark">
-                                        ${(product.sale_price ?? product.price).toFixed(2)}
-                                    </Text>
-                                    <TouchableOpacity className="w-8 h-8 bg-primary rounded-full items-center justify-center">
-                                        <Plus size={18} color="white" />
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
-                        ))}
-                    </View>
-                ) : (
-                    <View className="flex-1 items-center justify-center py-20">
-                        <View className="w-24 h-24 bg-gray-100 rounded-full items-center justify-center mb-6">
-                            <Heart size={40} color="#9CA3AF" />
-                        </View>
-                        <Text className="text-xl font-bold text-dark mb-2">
-                            Your wishlist is empty
-                        </Text>
-                        <Text className="text-gray-500 mb-8 text-center px-8">
-                            Tap the heart icon on any product to save it for later.
-                        </Text>
-                        <TouchableOpacity
-                            onPress={() => router.push("/(tabs)/home" as any)}
-                            activeOpacity={0.8}
-                            className="bg-primary px-8 py-3.5 rounded-2xl shadow-lg"
-                        >
-                            <Text className="text-white font-bold">Explore Products</Text>
-                        </TouchableOpacity>
-                    </View>
-                )}
-            </ScrollView>
-        </SafeAreaView>
+  const toggleBrand = (brand: string) => {
+    setSelectedBrands((prev) =>
+      prev.includes(brand) ? prev.filter((b) => b !== brand) : [...prev, brand]
     );
+  };
+
+  const resetFilters = () => {
+    setSelectedCategory(null);
+    setSelectedColor(null);
+    setSelectedBrands([]);
+    setMinPrice('');
+    setMaxPrice('');
+  };
+
+  const filteredWishlist = wishlist.filter((p) => {
+    const priceToUse = p.sale_price ?? p.price;
+    return (
+      (!searchQuery || p.name.toLowerCase().includes(searchQuery.toLowerCase())) &&
+      (!selectedCategory || p.category === selectedCategory || p.brand === selectedCategory) &&
+      (!selectedColor || p.colors?.includes(selectedColor)) &&
+      (selectedBrands.length === 0 || selectedBrands.includes(p.brand!)) &&
+      (!minPrice || priceToUse >= parseFloat(minPrice)) &&
+      (!maxPrice || priceToUse <= parseFloat(maxPrice))
+    );
+  });
+
+  const handleConfirmRemove = () => {
+    if (productToRemove) {
+      removeFromWishlist(productToRemove.id);
+      setProductToRemove(null);
+    }
+  };
+
+  const hasFilters = !!(
+    selectedCategory ||
+    selectedColor ||
+    selectedBrands.length > 0 ||
+    minPrice ||
+    maxPrice
+  );
+
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
+      {/* Header & Search */}
+      <View className="border-b border-gray-100 bg-white/90 px-4 pb-3 pt-3">
+        <View className="mb-4 flex-row items-center gap-3 px-1">
+          <TouchableOpacity
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.push('/(tabs)/home' as any);
+              }
+            }}
+            className="h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-gray-50 shadow-sm">
+            <Text className="text-xl text-dark">‹</Text>
+          </TouchableOpacity>
+          <Text className="text-2xl font-bold text-dark">My Wishlist</Text>
+        </View>
+
+        <SearchBar
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          onFilterPress={() => setFilterVisible(true)}
+          hasActiveFilters={hasFilters}
+          containerClassName="flex-row items-center gap-3 rounded-full border border-gray-100 bg-white px-4 py-2.5 shadow-sm"
+        />
+      </View>
+
+      <ScrollView className="flex-1 px-4 py-4" showsVerticalScrollIndicator={false}>
+        {wishlist.length > 0 ? (
+          filteredWishlist.length > 0 ? (
+            <View className="flex-row flex-wrap gap-4 pb-8">
+              {filteredWishlist.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  isWishlistScreen={true}
+                  onRemoveRequest={setProductToRemove}
+                />
+              ))}
+            </View>
+          ) : (
+            <View className="items-center justify-center py-20">
+              <Text className="text-gray-500">No saved items match your filter.</Text>
+              <TouchableOpacity onPress={resetFilters} className="mt-4">
+                <Text className="font-bold text-coral">Clear Filters</Text>
+              </TouchableOpacity>
+            </View>
+          )
+        ) : (
+          <View className="flex-1 items-center justify-center py-32">
+            <View className="mb-6 h-24 w-24 items-center justify-center rounded-full bg-gray-100">
+              <Heart size={40} color="#9CA3AF" />
+            </View>
+            <Text className="mb-2 text-xl font-bold text-dark">Your wishlist is empty</Text>
+            <Text className="mb-8 px-8 text-center text-gray-500">
+              Tap the heart icon on any product to save it for later.
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.push('/(tabs)/home' as any)}
+              activeOpacity={0.8}
+              className="rounded-2xl bg-primary px-8 py-3.5 shadow-lg">
+              <Text className="font-bold text-white">Explore Products</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </ScrollView>
+
+      <FilterModal
+        visible={isFilterVisible}
+        onClose={() => setFilterVisible(false)}
+        onReset={resetFilters}
+        categories={DYNAMIC_CATEGORIES}
+        colors={AVAILABLE_COLORS}
+        brands={AVAILABLE_BRANDS}
+        selectedCategory={selectedCategory}
+        setSelectedCategory={setSelectedCategory}
+        selectedColor={selectedColor}
+        setSelectedColor={setSelectedColor}
+        selectedBrands={selectedBrands}
+        toggleBrand={toggleBrand}
+        minPrice={minPrice}
+        setMinPrice={setMinPrice}
+        maxPrice={maxPrice}
+        setMaxPrice={setMaxPrice}
+      />
+
+      <ConfirmDialog
+        visible={!!productToRemove}
+        title="Remove Item?"
+        message={`Are you sure you want to remove ${productToRemove?.name} from your wishlist?`}
+        onConfirm={handleConfirmRemove}
+        onCancel={() => setProductToRemove(null)}
+      />
+    </SafeAreaView>
+  );
 }

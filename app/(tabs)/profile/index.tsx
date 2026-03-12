@@ -23,8 +23,8 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   { IconComponent: Package, label: 'My Orders', path: '/(tabs)/orders' },
   { IconComponent: Heart, label: 'Wishlist', path: '/wishlist' },
-  { IconComponent: CreditCard, label: 'Payment Methods', path: '#' },
-  { IconComponent: MapPin, label: 'Shipping Addresses', path: '#' },
+  { IconComponent: CreditCard, label: 'Payment Methods', path: '/payment-methods' },
+  { IconComponent: MapPin, label: 'Shipping Addresses', path: '/shipping-address' },
   { IconComponent: Settings, label: 'Settings', path: '#' },
   { IconComponent: HelpCircle, label: 'Help Center', path: '#' },
 ];

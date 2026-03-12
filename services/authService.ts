@@ -1,129 +1,157 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { findUserByEmail, insertUser } from "./database";
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { findUserByEmail, insertUser } from './database';
 
 // ============================================================
-// Auth Service — Sử dụng SQLite cho user data
-// AsyncStorage chỉ dùng cho token/session management
+// Auth Service — Using SQLite for user data
+// AsyncStorage for session and Remember Me management
 // ============================================================
 
 const STORAGE_KEYS = {
-    TOKEN: "auth_token",
-    CURRENT_USER: "current_user",
+  TOKEN: 'auth_token',
+  CURRENT_USER: 'current_user',
+  REMEMBER_ME: 'remember_me_status',
+  SAVED_EMAIL: 'saved_email',
 } as const;
 
 export interface User {
-    id: number;
-    name: string;
-    email: string;
-    role: string;
-    created_at: string;
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  created_at: string;
 }
 
 interface AuthResponse {
-    token: string;
-    user: User;
+  token: string;
+  user: User;
 }
 
 // ─── Auth Functions ──────────────────────────────────────────
 
 /**
- * Login: Kiểm tra email & password trong SQLite
+ * Login: Check email & password in SQLite
  */
 export async function login(email: string, password: string): Promise<AuthResponse> {
-    if (!email || !password) {
-        throw new Error("Vui lòng nhập email và mật khẩu");
-    }
+  if (!email || !password) {
+    throw new Error('Please enter both email and password');
+  }
 
-    const user = findUserByEmail(email);
+  const user = findUserByEmail(email);
 
-    if (!user) {
-        throw new Error("Email chưa được đăng ký");
-    }
+  if (!user) {
+    throw new Error('Email not registered');
+  }
 
-    if (user.password !== password) {
-        throw new Error("Mật khẩu không đúng");
-    }
+  if (user.password !== password) {
+    throw new Error('Invalid password');
+  }
 
-    // Generate mock token
-    const token = `token-${user.id}-${Date.now()}`;
-    const safeUser = stripPassword(user);
+  const token = `token-${user.id}-${Date.now()}`;
+  const safeUser = stripPassword(user);
 
-    // Save session
-    await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, token);
-    await AsyncStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(safeUser));
+  await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, token);
+  await AsyncStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(safeUser));
 
-    return { token, user: safeUser };
+  return { token, user: safeUser };
 }
 
 /**
- * Register: Tạo user mới trong SQLite
+ * Register: Create new user in SQLite
  */
 export async function register(
-    name: string,
-    email: string,
-    password: string
+  name: string,
+  email: string,
+  password: string
 ): Promise<AuthResponse> {
-    // Validation
-    if (!name || !email || !password) {
-        throw new Error("Vui lòng điền đầy đủ thông tin");
-    }
+  // 1. Validation for empty fields
+  if (!name || !email || !password) {
+    throw new Error('Please fill in all fields');
+  }
 
-    if (!email.includes("@")) {
-        throw new Error("Email không hợp lệ");
-    }
+  // 2. Correct email format validation
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    throw new Error('Invalid email format. Please use a valid email address.');
+  }
 
-    if (password.length < 6) {
-        throw new Error("Mật khẩu phải có ít nhất 6 ký tự");
-    }
+  // 3. Password length validation (Optional but recommended)
+  if (password.length < 6) {
+    throw new Error('Password must be at least 6 characters long');
+  }
 
-    // Check duplicate email
-    const existing = findUserByEmail(email);
-    if (existing) {
-        throw new Error("Email đã được đăng ký");
-    }
+  // 4. Check for duplicate email in SQLite
+  const existing = findUserByEmail(email);
+  if (existing) {
+    throw new Error('This email is already registered');
+  }
 
-    // Insert into SQLite
-    const newUser = insertUser(name, email, password);
+  // 5. Insert new user into SQLite
+  const newUser = insertUser(name, email, password);
 
-    // Generate token & auto-login
-    const token = `token-${newUser.id}-${Date.now()}`;
-    const safeUser = stripPassword(newUser);
+  // 6. Generate session token
+  const token = `token-${newUser.id}-${Date.now()}`;
+  const safeUser = stripPassword(newUser);
 
-    await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, token);
-    await AsyncStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(safeUser));
+  // 7. Save session for auto-login
+  await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, token);
+  await AsyncStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(safeUser));
 
-    return { token, user: safeUser };
+  return { token, user: safeUser };
 }
 
 /**
- * Lấy token đã lưu
+ * Remember Me Logic
+ */
+export async function setRememberMeStatus(email: string, status: boolean) {
+  await AsyncStorage.setItem(STORAGE_KEYS.REMEMBER_ME, JSON.stringify(status));
+  if (status) {
+    await AsyncStorage.setItem(STORAGE_KEYS.SAVED_EMAIL, email);
+  } else {
+    await AsyncStorage.removeItem(STORAGE_KEYS.SAVED_EMAIL);
+  }
+}
+
+export async function getRememberedInfo() {
+  const statusStr = await AsyncStorage.getItem(STORAGE_KEYS.REMEMBER_ME);
+  const email = await AsyncStorage.getItem(STORAGE_KEYS.SAVED_EMAIL);
+  const isRemembered = statusStr ? JSON.parse(statusStr) : false;
+
+  return {
+    email: isRemembered ? email || '' : '',
+    status: isRemembered,
+  };
+}
+
+/**
+ * Session Helpers
  */
 export async function getToken(): Promise<string | null> {
-    return AsyncStorage.getItem(STORAGE_KEYS.TOKEN);
+  return AsyncStorage.getItem(STORAGE_KEYS.TOKEN);
 }
 
-/**
- * Lấy user hiện tại
- */
 export async function getCurrentUser(): Promise<User | null> {
-    try {
-        const data = await AsyncStorage.getItem(STORAGE_KEYS.CURRENT_USER);
-        return data ? JSON.parse(data) : null;
-    } catch {
-        return null;
-    }
+  try {
+    const data = await AsyncStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+    return data ? JSON.parse(data) : null;
+  } catch {
+    return null;
+  }
 }
 
-/**
- * Đăng xuất — xóa token & user session
- */
 export async function logout(): Promise<void> {
-    await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.CURRENT_USER]);
+  await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.CURRENT_USER]);
 }
 
 // ─── Helper ──────────────────────────────────────────────────
 
-function stripPassword(user: { id: number; name: string; email: string; password: string; role: string; created_at: string }): User {
-    const { password: _, ...userWithoutPassword } = user;
-    return userWithoutPassword;
+function stripPassword(user: {
+  id: number;
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+  created_at: string;
+}): User {
+  const { password: _, ...userWithoutPassword } = user;
+  return userWithoutPassword;
 }

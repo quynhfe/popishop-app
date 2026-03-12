@@ -1,128 +1,171 @@
-import { useState } from "react";
-import { View, Text, TouchableOpacity, Image, ScrollView } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
-import { Heart, Star, Share2, ShoppingBag } from "lucide-react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { MOCK_PRODUCTS } from "../../data/mockData";
-import { getImageSource } from "~/utils/image";
+// app/product/[id].tsx
+import { useState } from 'react';
+import { View, Text, TouchableOpacity, Image, ScrollView, Share } from 'react-native';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Heart, Star, Share2, ShoppingBag } from 'lucide-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MOCK_PRODUCTS } from '~/data/mockData';
+import { getImageSource } from '~/utils/image';
+import { useCart } from '~/contexts/CartContext';
+import { useWishlist } from '~/contexts/WishlistContext';
 
-const colors = ["Black", "Silver", "White"];
+// Map màu giống bên Filter
+const colorCodeMap: Record<string, string> = {
+  Blue: '#5B9BD5',
+  Red: '#E8524A',
+  Green: '#5BAD72',
+  Pink: '#E8739A',
+  White: '#FFFFFF',
+  Black: '#000000',
+  Silver: '#C0C0C0',
+  Brown: '#8B4513',
+  Gold: '#FFD700',
+  Purple: '#800080',
+};
 
 export default function ProductDetailScreen() {
-    const router = useRouter();
-    // useParams() → useLocalSearchParams() từ expo-router
-    const { id } = useLocalSearchParams<{ id: string }>();
-    const [selectedColor, setSelectedColor] = useState("Black");
-    const [isWishlisted, setIsWishlisted] = useState(false);
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
 
-    // Thay fetch /api/products/:id bằng mock data
-    const product = MOCK_PRODUCTS.find((p) => p.id === id) ?? MOCK_PRODUCTS[0];
+  // Lấy hàm từ Context
+  const { addToCart } = useCart();
+  const { isInWishlist, toggleWishlist } = useWishlist();
 
-    return (
-        <SafeAreaView className="flex-1 bg-background">
-            {/* Absolute header overlay */}
-            <View className="absolute top-0 left-0 right-0 z-10 flex-row items-center justify-between px-4 pt-12 pb-4">
-                <TouchableOpacity
-                    onPress={() => router.back()}
-                    className="w-10 h-10 rounded-full bg-white/80 shadow-sm items-center justify-center"
-                >
-                    <Text className="text-dark text-xl">‹</Text>
-                </TouchableOpacity>
-                <View className="flex-row gap-3">
-                    <TouchableOpacity className="w-10 h-10 rounded-full bg-white/80 shadow-sm items-center justify-center">
-                        <Share2 size={20} color="#1A1A2E" />
-                    </TouchableOpacity>
+  const product = MOCK_PRODUCTS.find((p) => p.id === id) ?? MOCK_PRODUCTS[0];
+
+  const [selectedColor, setSelectedColor] = useState(product.colors?.[0] || 'Black');
+  const isSaved = isInWishlist(product.id);
+
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.push('/(tabs)/home' as any);
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      await Share.share({
+        message: `Check out this ${product.name} on PopiDigicam for $${product.sale_price ?? product.price}!`,
+      });
+    } catch (error) {
+      console.log('Error sharing:', error);
+    }
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
+      {/* Absolute header overlay */}
+      <View className="absolute left-0 right-0 top-10 z-10 flex-row items-center justify-between px-4 pb-4 pt-2">
+        <TouchableOpacity
+          onPress={handleBack}
+          className="h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-sm">
+          <Text className="text-xl text-dark">‹</Text>
+        </TouchableOpacity>
+
+        <View className="flex-row gap-3">
+          <TouchableOpacity
+            onPress={handleShare}
+            className="h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-sm">
+            <Share2 size={20} color="#374151" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => toggleWishlist(product)}
+            className="h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-sm">
+            <Heart
+              size={20}
+              color={isSaved ? '#e95149' : '#374151'}
+              fill={isSaved ? '#e95149' : 'transparent'}
+            />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+        {/* Image Section */}
+        <View className="h-[400px] items-center justify-center rounded-b-[40px] bg-gray-50 px-8 pb-8 pt-16 shadow-sm">
+          <Image
+            source={getImageSource(product.image_url)}
+            className="h-full w-full"
+            resizeMode="contain"
+          />
+        </View>
+
+        {/* Content Section */}
+        <View className="px-6 py-6 pb-32">
+          <View className="mb-2 flex-row items-start justify-between">
+            <View className="flex-1 pr-4">
+              <Text className="mb-2 text-2xl font-bold text-dark">{product.name}</Text>
+              <View className="flex-row items-center gap-2">
+                <View className="flex-row items-center gap-1 rounded-md bg-yellow-50 px-2 py-1">
+                  <Star size={14} color="#EAB308" fill="#EAB308" />
+                  <Text className="text-sm font-bold text-yellow-700">{product.rating}</Text>
+                </View>
+                <Text className="text-sm text-gray-500">({product.reviews} reviews)</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Colors */}
+          {product.colors && product.colors.length > 0 && (
+            <View className="mt-6">
+              <Text className="mb-3 text-sm font-bold text-dark">Color: {selectedColor}</Text>
+              <View className="flex-row gap-3">
+                {product.colors.map((color) => {
+                  const isSelected = selectedColor === color;
+                  const hexCode = colorCodeMap[color] || '#333333';
+                  return (
                     <TouchableOpacity
-                        onPress={() => setIsWishlisted(!isWishlisted)}
-                        className="w-10 h-10 rounded-full bg-white/80 shadow-sm items-center justify-center"
-                    >
-                        <Heart size={20} color="#FF6B6B" fill={isWishlisted ? "#FF6B6B" : "none"} />
+                      key={color}
+                      onPress={() => setSelectedColor(color)}
+                      className={`h-12 w-12 items-center justify-center rounded-full ${
+                        isSelected ? 'border-2 border-primary' : 'border border-transparent'
+                      }`}>
+                      <View
+                        className="h-9 w-9 rounded-full border border-gray-200 shadow-sm"
+                        style={{ backgroundColor: hexCode }}
+                      />
                     </TouchableOpacity>
-                </View>
+                  );
+                })}
+              </View>
             </View>
+          )}
 
-            <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-                {/* Product Image */}
-                <View className="w-full h-96 bg-gray-100 items-center justify-center p-8 pt-24 rounded-b-[40px] shadow-sm">
-                    <Image
-                        source={getImageSource(product.image_url)}
-                        className="w-full h-full"
-                        resizeMode="contain"
-                    />
-                </View>
+          {/* Description */}
+          <View className="mb-4 mt-6">
+            <Text className="mb-2 text-sm font-bold text-dark">Description</Text>
+            <Text className="text-sm leading-relaxed text-gray-600">
+              {product.description || 'No description available for this product.'}
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
 
-                {/* Product Info */}
-                <View className="p-6">
-                    <View className="flex-row justify-between items-start mb-2">
-                        <Text className="text-2xl font-bold text-dark leading-tight flex-1 pr-4">
-                            {product.name}
-                        </Text>
-                        <View className="flex-row items-center gap-1 bg-yellow-100 px-2 py-1 rounded-lg">
-                            <Star size={16} color="#EAB308" fill="#EAB308" />
-                            <Text className="font-bold text-sm text-yellow-700">{product.rating}</Text>
-                        </View>
-                    </View>
-
-                    <Text className="text-sm text-gray-500 mb-6">{product.category}</Text>
-
-                    {/* Price */}
-                    <View className="flex-row items-end gap-3 mb-8">
-                        <Text className="text-3xl font-extrabold text-primary">
-                            ${(product.sale_price ?? product.price).toFixed(2)}
-                        </Text>
-                        {product.sale_price && (
-                            <Text className="text-lg text-gray-400 line-through mb-1">
-                                ${product.price.toFixed(2)}
-                            </Text>
-                        )}
-                    </View>
-
-                    {/* Colors */}
-                    <View className="mb-8">
-                        <Text className="text-sm font-bold text-dark mb-3">Select Color</Text>
-                        <View className="flex-row gap-3">
-                            {colors.map((color) => (
-                                <TouchableOpacity
-                                    key={color}
-                                    onPress={() => setSelectedColor(color)}
-                                    className={`px-4 py-2 rounded-xl border-2 ${selectedColor === color ? "border-primary bg-primary/5" : "border-gray-200 bg-white"}`}
-                                >
-                                    <Text
-                                        className={`text-sm font-medium ${selectedColor === color ? "text-primary" : "text-gray-600"}`}
-                                    >
-                                        {color}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                    </View>
-
-                    {/* Description */}
-                    <View className="mb-24">
-                        <Text className="text-sm font-bold text-dark mb-2">Description</Text>
-                        <Text className="text-gray-600 text-sm leading-relaxed">
-                            {product.description}
-                        </Text>
-                    </View>
-                </View>
-            </ScrollView>
-
-            {/* Bottom Action Bar — absolute to stay above ScrollView */}
-            <View className="absolute bottom-0 left-0 right-0 bg-white px-4 py-4 rounded-t-3xl shadow-lg flex-row items-center gap-4">
-                <View>
-                    <Text className="text-xs text-gray-500 font-medium">Total Price</Text>
-                    <Text className="text-xl font-bold text-dark">
-                        ${(product.sale_price ?? product.price).toFixed(2)}
-                    </Text>
-                </View>
-                <TouchableOpacity
-                    className="flex-1 bg-dark py-4 rounded-2xl flex-row items-center justify-center gap-2 shadow-lg"
-                    activeOpacity={0.8}
-                >
-                    <ShoppingBag size={20} color="white" />
-                    <Text className="text-white font-bold text-lg">Add to Cart</Text>
-                </TouchableOpacity>
-            </View>
-        </SafeAreaView>
-    );
+      {/* Bottom Action Bar — absolute to stay above ScrollView */}
+      <View className="absolute bottom-0 left-0 right-0 flex-row items-center gap-6 rounded-t-[32px] bg-white px-6 py-4 shadow-[0_-10px_20px_rgba(0,0,0,0.05)]">
+        <View>
+          <Text className="mb-1 text-xs font-medium text-gray-500">Total Price</Text>
+          <View className="flex-row items-end gap-2">
+            <Text className="text-2xl font-extrabold text-primary">
+              ${(product.sale_price ?? product.price).toFixed(2)}
+            </Text>
+            {product.sale_price && (
+              <Text className="mb-1 text-sm font-medium text-gray-400 line-through">
+                ${product.price.toFixed(2)}
+              </Text>
+            )}
+          </View>
+        </View>
+        <TouchableOpacity
+          onPress={() => addToCart(product)}
+          className="flex-1 flex-row items-center justify-center gap-2 rounded-2xl bg-dark py-4 shadow-lg"
+          activeOpacity={0.8}>
+          <ShoppingBag size={20} color="white" />
+          <Text className="text-lg font-bold text-white">Add to Cart</Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
 }

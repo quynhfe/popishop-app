@@ -1,30 +1,12 @@
-import * as SQLite from "expo-sqlite";
-import { seedProducts } from "./productRepository";
+import { getDatabase } from './connection';
+import { seedProducts } from './productRepository';
 
-// ============================================================
-// SQLite Database Singleton — PopiShop App
-// ============================================================
+export { getDatabase };
 
-let db: SQLite.SQLiteDatabase | null = null;
-
-/**
- * Get or open database instance (singleton)
- */
-export function getDatabase(): SQLite.SQLiteDatabase {
-    if (!db) {
-        db = SQLite.openDatabaseSync("popishop.db");
-    }
-    return db;
-}
-
-/**
- * Initialize database — tạo tất cả tables + seed data
- * Gọi 1 lần khi app start (trong _layout.tsx)
- */
 export function initDatabase(): void {
-    const database = getDatabase();
+  const database = getDatabase();
 
-    database.execSync(`
+  database.execSync(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -73,9 +55,47 @@ export function initDatabase(): void {
       FOREIGN KEY(order_id) REFERENCES orders(id),
       FOREIGN KEY(product_id) REFERENCES products(id)
     );
-  `);
 
-    // Seed products nếu chưa có
-    seedProducts(database);
+    CREATE TABLE IF NOT EXISTS addresses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        detail TEXT NOT NULL,
+        is_default INTEGER DEFAULT 0,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_methods (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        detail TEXT NOT NULL,
+        icon TEXT DEFAULT 'card',
+        is_default INTEGER DEFAULT 0,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS wishlist (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(user_id) REFERENCES users(id),
+        FOREIGN KEY(product_id) REFERENCES products(id),
+        UNIQUE(user_id, product_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS cart_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        quantity INTEGER DEFAULT 1,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(user_id) REFERENCES users(id),
+        FOREIGN KEY(product_id) REFERENCES products(id),
+        UNIQUE(user_id, product_id)
+    );
+    `);
+
+  seedProducts(database);
 }
-

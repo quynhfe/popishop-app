@@ -1,112 +1,155 @@
-import React, { createContext, useContext, useState, useCallback } from "react";
-import { Product } from "../data/mockData";
-
-// ─── Types ────────────────────────────────────────────────────
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { Product, MOCK_PRODUCTS } from '../data/mockData';
+import { useAuth } from './AuthContext';
+import { useToast } from './ToastContext';
+import {
+  getCartItemsDB,
+  addToCartDB,
+  updateCartQuantityDB,
+  removeFromCartDB,
+  clearCartDB,
+} from '~/services/db/cartRepository';
 
 export interface CartItem {
-    id: string;
-    name: string;
-    price: number;
-    image_url: string | number;
-    quantity: number;
+  id: string;
+  name: string;
+  price: number;
+  image_url: string | number | any;
+  quantity: number;
 }
 
 interface CartContextType {
-    cartItems: CartItem[];
-    totalItems: number;
-    subtotal: number;
-    addToCart: (product: Product) => void;
-    removeFromCart: (id: string) => void;
-    updateQuantity: (id: string, delta: number) => void;
-    clearCart: () => void;
+  cartItems: CartItem[];
+  totalItems: number;
+  subtotal: number;
+  addToCart: (product: Product) => void;
+  removeFromCart: (id: string) => void;
+  updateQuantity: (id: string, delta: number) => void;
+  clearCart: () => void;
 }
-
-// ─── Context ──────────────────────────────────────────────────
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-// ─── Provider ─────────────────────────────────────────────────
-
 export function CartProvider({ children }: { children: React.ReactNode }) {
-    const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const { user } = useAuth();
+  const { showToast } = useToast();
 
-    const addToCart = useCallback((product: Product) => {
-        setCartItems((prev) => {
-            const existing = prev.find((item) => item.id === product.id);
-            if (existing) {
-                // Nếu đã có → tăng số lượng
-                return prev.map((item) =>
-                    item.id === product.id
-                        ? { ...item, quantity: item.quantity + 1 }
-                        : item
-                );
-            }
-            // Chưa có → thêm mới với quantity = 1
-            return [
-                ...prev,
-                {
-                    id: product.id,
-                    name: product.name,
-                    price: product.sale_price ?? product.price,
-                    image_url: product.image_url,
-                    quantity: 1,
-                },
-            ];
-        });
-    }, []);
+  useEffect(() => {
+    if (user) {
+      const dbCart = getCartItemsDB(user.id);
+      const mapped = dbCart.map((c) => {
+        const mockProd = MOCK_PRODUCTS.find((p) => p.id === c.id.toString());
+        return {
+          id: c.id.toString(),
+          name: c.name,
+          price: c.sale_price ?? c.price,
+          image_url: mockProd ? mockProd.image_url : c.image_url,
+          quantity: c.quantity,
+        };
+      });
+      setCartItems(mapped);
+    } else {
+      setCartItems([]);
+    }
+  }, [user]);
 
-    const removeFromCart = useCallback((id: string) => {
-        setCartItems((prev) => prev.filter((item) => item.id !== id));
-    }, []);
+  const addToCart = useCallback(
+    (product: Product) => {
+      if (!user) {
+        showToast({ message: 'Please log in to shop', type: 'warning' });
+        return;
+      }
 
-    /**
-     * delta = +1 hoặc -1
-     * Không cho phép giảm xuống dưới 1 (caller tự xử lý modal xoá khi qty = 1)
-     */
-    const updateQuantity = useCallback((id: string, delta: number) => {
-        setCartItems((prev) =>
-            prev.map((item) => {
-                if (item.id !== id) return item;
-                const newQty = item.quantity + delta;
-                if (newQty < 1) return item; // không giảm về 0
-                return { ...item, quantity: newQty };
-            })
-        );
-    }, []);
+      const productIdNum = parseInt(product.id);
 
-    const clearCart = useCallback(() => {
-        setCartItems([]);
-    }, []);
+      setCartItems((prev) => {
+        const existing = prev.find((item) => item.id === product.id);
+        if (existing) {
+          return prev.map((item) =>
+            item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+          );
+        }
+        return [
+          ...prev,
+          {
+            id: product.id,
+            name: product.name,
+            price: product.sale_price ?? product.price,
+            image_url: product.image_url,
+            quantity: 1,
+          },
+        ];
+      });
 
-    const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-    const subtotal = cartItems.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0
-    );
+      try {
+        addToCartDB(user.id, productIdNum);
+        showToast({ message: 'Added to cart! 🛍️', type: 'success' });
+      } catch (e) {
+        showToast({ message: 'Database Error', type: 'error' });
+      }
+    },
+    [user, showToast]
+  );
 
-    return (
-        <CartContext.Provider
-            value={{
-                cartItems,
-                totalItems,
-                subtotal,
-                addToCart,
-                removeFromCart,
-                updateQuantity,
-                clearCart,
-            }}
-        >
-            {children}
-        </CartContext.Provider>
-    );
+  const removeFromCart = useCallback(
+    (id: string) => {
+      if (!user) return;
+      setCartItems((prev) => prev.filter((item) => item.id !== id));
+      try {
+        removeFromCartDB(user.id, parseInt(id));
+      } catch (e) {}
+    },
+    [user]
+  );
+
+  const updateQuantity = useCallback(
+    (id: string, delta: number) => {
+      if (!user) return;
+      setCartItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== id) return item;
+          const newQty = item.quantity + delta;
+          if (newQty < 1) return item;
+          return { ...item, quantity: newQty };
+        })
+      );
+      try {
+        updateCartQuantityDB(user.id, parseInt(id), delta);
+      } catch (e) {}
+    },
+    [user]
+  );
+
+  const clearCart = useCallback(() => {
+    if (!user) return;
+    setCartItems([]);
+    try {
+      clearCartDB(user.id);
+    } catch (e) {}
+  }, [user]);
+
+  const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  return (
+    <CartContext.Provider
+      value={{
+        cartItems,
+        totalItems,
+        subtotal,
+        addToCart,
+        removeFromCart,
+        updateQuantity,
+        clearCart,
+      }}>
+      {children}
+    </CartContext.Provider>
+  );
 }
 
-// ─── Hook ─────────────────────────────────────────────────────
-
 export function useCart(): CartContextType {
-    const context = useContext(CartContext);
-    if (!context) {
-        throw new Error("useCart must be used within a CartProvider");
-    }
-    return context;
+  const context = useContext(CartContext);
+  if (!context) throw new Error('useCart must be used within a CartProvider');
+  return context;
 }
