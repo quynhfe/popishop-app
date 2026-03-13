@@ -24,12 +24,16 @@ export function getAllProducts(): DBProduct[] {
 
 export function getAllProductsAdmin(): DBProduct[] {
   const database = getDatabase();
-  return database.getAllSync<DBProduct>('SELECT * FROM products WHERE is_active = 1 ORDER BY created_at DESC');
+  return database.getAllSync<DBProduct>(
+    'SELECT * FROM products WHERE is_active = 1 ORDER BY created_at DESC'
+  );
 }
 
 export function getProductCount(): number {
   const database = getDatabase();
-  const result = database.getFirstSync<{ count: number }>('SELECT COUNT(*) as count FROM products WHERE is_active = 1');
+  const result = database.getFirstSync<{ count: number }>(
+    'SELECT COUNT(*) as count FROM products WHERE is_active = 1'
+  );
   return result?.count ?? 0;
 }
 
@@ -40,13 +44,13 @@ export function getProductById(id: number): DBProduct | null {
 
 export function insertProduct(product: {
   name: string;
-  brand?: string;
-  category?: string;
-  description?: string;
+  brand?: string | null;
+  category?: string | null;
+  description?: string | null;
   price: number;
   sale_price?: number | null;
   stock?: number;
-  image_url?: string;
+  image_url?: string | null;
   rating?: number;
   reviews?: number;
 }): number {
@@ -74,13 +78,15 @@ export function updateProduct(
   id: number,
   product: Partial<{
     name: string;
-    brand: string;
-    category: string;
-    description: string;
+    brand: string | null;
+    category: string | null;
+    description: string | null;
     price: number;
     sale_price: number | null;
     stock: number;
-    image_url: string;
+    image_url: string | null;
+    rating: number;
+    reviews: number;
   }>
 ): void {
   const database = getDatabase();
@@ -88,8 +94,11 @@ export function updateProduct(
   const values: any[] = [];
 
   for (const [key, value] of Object.entries(product)) {
-    fields.push(`${key} = ?`);
-    values.push(value ?? null);
+    // Chỉ update những trường có truyền vào (loại bỏ lỗi truyền undefined)
+    if (value !== undefined) {
+      fields.push(`${key} = ?`);
+      values.push(value === null ? null : value);
+    }
   }
 
   if (fields.length === 0) return;
@@ -103,6 +112,7 @@ export function deleteProduct(id: number): void {
 }
 
 export function seedProducts(database: SQLite.SQLiteDatabase): void {
+  database.runSync('DELETE FROM products');
   const count = database.getFirstSync<{ count: number }>('SELECT COUNT(*) as count FROM products');
 
   if (count && count.count > 0) return;

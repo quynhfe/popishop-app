@@ -153,23 +153,23 @@ export default function CartScreen() {
         onRequestClose={cancelDelete}>
         <View className="flex-1 items-center justify-center bg-black/50 px-8">
           <View className="w-full rounded-2xl bg-white p-6 shadow-2xl">
-            <Text className="mb-2 text-center text-lg font-bold text-dark">Xoá sản phẩm?</Text>
+            <Text className="mb-2 text-center text-lg font-bold text-dark">Delete product?</Text>
             <Text className="mb-6 text-center text-sm text-gray-500">
-              Bạn có muốn xoá <Text className="font-semibold text-dark">{deleteTarget?.name}</Text>{' '}
-              khỏi giỏ hàng không?
+              Are yo want to remove{' '}
+              <Text className="font-semibold text-dark">{deleteTarget?.name}</Text> from your cart?
             </Text>
             <View className="flex-row gap-3">
               <TouchableOpacity
                 onPress={cancelDelete}
                 className="flex-1 items-center rounded-xl border border-gray-200 py-3"
                 activeOpacity={0.8}>
-                <Text className="font-semibold text-gray-600">Huỷ</Text>
+                <Text className="font-semibold text-gray-600">Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={confirmDelete}
                 className="flex-1 items-center rounded-xl bg-coral py-3"
                 activeOpacity={0.8}>
-                <Text className="font-semibold text-white">Có</Text>
+                <Text className="font-semibold text-white">Yes</Text>
               </TouchableOpacity>
             </View>
           </View>

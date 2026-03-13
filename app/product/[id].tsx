@@ -1,15 +1,16 @@
 // app/product/[id].tsx
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView, Share } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Heart, Star, Share2, ShoppingBag } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MOCK_PRODUCTS } from '~/data/mockData';
 import { getImageSource } from '~/utils/image';
 import { useCart } from '~/contexts/CartContext';
 import { useWishlist } from '~/contexts/WishlistContext';
 
-// Map màu giống bên Filter
+// IMPORT TỪ DATABASE THAY VÌ MOCK_PRODUCTS
+import { getProductById, DBProduct } from '~/services/database';
+
 const colorCodeMap: Record<string, string> = {
   Blue: '#5B9BD5',
   Red: '#E8524A',
@@ -23,18 +24,39 @@ const colorCodeMap: Record<string, string> = {
   Purple: '#800080',
 };
 
+// Vì SQLite hiện tại không lưu mảng màu sắc, ta tạm dùng 1 mảng mặc định cho UI
+const DEFAULT_COLORS = ['Black', 'Silver'];
+
 export default function ProductDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  // Lấy hàm từ Context
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
 
-  const product = MOCK_PRODUCTS.find((p) => p.id === id) ?? MOCK_PRODUCTS[0];
+  // State lưu trữ dữ liệu sản phẩm lấy từ DB
+  const [product, setProduct] = useState<DBProduct | null>(null);
+  const [selectedColor, setSelectedColor] = useState(DEFAULT_COLORS[0]);
 
-  const [selectedColor, setSelectedColor] = useState(product.colors?.[0] || 'Black');
-  const isSaved = isInWishlist(product.id);
+  // Lấy dữ liệu từ SQLite khi component mount
+  useEffect(() => {
+    if (id) {
+      const dbProduct = getProductById(Number(id));
+      if (dbProduct) {
+        setProduct(dbProduct);
+      }
+    }
+  }, [id]);
+
+  if (!product) {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center bg-background">
+        <Text className="text-gray-500">Loading product...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const isSaved = isInWishlist(product.id.toString());
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -108,29 +130,28 @@ export default function ProductDetailScreen() {
           </View>
 
           {/* Colors */}
-          {product.colors && product.colors.length > 0 && (
-            <View className="mt-6">
-              <Text className="mb-3 text-sm font-bold text-dark">Color: {selectedColor}</Text>
-              <View className="flex-row gap-3">
-                {product.colors.map((color) => {
-                  const isSelected = selectedColor === color;
-                  const hexCode = colorCodeMap[color] || '#333333';
-                  return (
-                    <TouchableOpacity
-                      key={color}
-                      onPress={() => setSelectedColor(color)}
-                      className={`h-12 w-12 items-center justify-center rounded-full ${isSelected ? 'border-2 border-primary' : 'border border-transparent'
-                        }`}>
-                      <View
-                        className="h-9 w-9 rounded-full border border-gray-200 shadow-sm"
-                        style={{ backgroundColor: hexCode }}
-                      />
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+          <View className="mt-6">
+            <Text className="mb-3 text-sm font-bold text-dark">Color: {selectedColor}</Text>
+            <View className="flex-row gap-3">
+              {DEFAULT_COLORS.map((color) => {
+                const isSelected = selectedColor === color;
+                const hexCode = colorCodeMap[color] || '#333333';
+                return (
+                  <TouchableOpacity
+                    key={color}
+                    onPress={() => setSelectedColor(color)}
+                    className={`h-12 w-12 items-center justify-center rounded-full ${
+                      isSelected ? 'border-2 border-primary' : 'border border-transparent'
+                    }`}>
+                    <View
+                      className="h-9 w-9 rounded-full border border-gray-200 shadow-sm"
+                      style={{ backgroundColor: hexCode }}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
             </View>
-          )}
+          </View>
 
           {/* Description */}
           <View className="mb-4 mt-6">
@@ -150,7 +171,7 @@ export default function ProductDetailScreen() {
             <Text className="text-2xl font-extrabold text-primary">
               ${(product.sale_price ?? product.price).toFixed(2)}
             </Text>
-            {product.sale_price && (
+            {product.sale_price != null && product.sale_price > 0 && (
               <Text className="mb-1 text-sm font-medium text-gray-400 line-through">
                 ${product.price.toFixed(2)}
               </Text>

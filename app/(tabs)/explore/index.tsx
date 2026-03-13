@@ -1,12 +1,12 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Platform, View, Text, TouchableOpacity, TextInput, ScrollView } from 'react-native';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Search, SlidersHorizontal, Clock, X } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { MOCK_PRODUCTS } from '~/data/mockData';
 import ProductCard from '~/components/ProductCard';
 import FilterModal from '~/components/FilterModal';
+import { getAllProducts, DBProduct } from '~/services/database';
 
 const INITIAL_CATEGORIES = [
   { id: 1, name: 'Instant Cameras', icon: '📸', color: 'bg-pink-100', query: 'Instant' },
@@ -19,12 +19,6 @@ const INITIAL_CATEGORIES = [
   { id: 8, name: 'Accessories', icon: '🎒', color: 'bg-yellow-100', query: 'Accessories' },
 ];
 
-const AVAILABLE_COLORS = Array.from(new Set(MOCK_PRODUCTS.flatMap((p) => p.colors || [])));
-const AVAILABLE_BRANDS = Array.from(
-  new Set(MOCK_PRODUCTS.map((p) => p.brand).filter(Boolean))
-) as string[];
-const DYNAMIC_CATEGORIES = Array.from(new Set(MOCK_PRODUCTS.map((p) => p.category)));
-
 export default function ExploreScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -33,6 +27,9 @@ export default function ExploreScreen() {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isFilterVisible, setFilterVisible] = useState(false);
 
+  // Dữ liệu SQLite
+  const [products, setProducts] = useState<DBProduct[]>([]);
+
   // Filters State
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -40,23 +37,29 @@ export default function ExploreScreen() {
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
 
+  // Lấy dữ liệu thật từ DB
+  useFocusEffect(
+    useCallback(() => {
+      setProducts(getAllProducts());
+    }, [])
+  );
+
+  // Xử lý logic Params từ các trang khác truyền qua
+  useEffect(() => {
+    if (params.q) {
+      setSearchQuery(params.q as string);
+      saveSearch(params.q as string);
+      router.setParams({ q: undefined });
+    }
+    if (params.openFilter === 'true') {
+      setFilterVisible(true);
+      router.setParams({ openFilter: undefined });
+    }
+  }, [params.q, params.openFilter]);
+
   useEffect(() => {
     loadRecentSearches();
   }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (params.q) {
-        setSearchQuery(params.q as string);
-        saveSearch(params.q as string);
-        router.setParams({ q: undefined });
-      }
-      if (params.openFilter === 'true') {
-        setFilterVisible(true);
-        router.setParams({ openFilter: undefined });
-      }
-    }, [params.q, params.openFilter])
-  );
 
   const loadRecentSearches = async () => {
     const saved = await AsyncStorage.getItem('recent_searches');
@@ -70,6 +73,17 @@ export default function ExploreScreen() {
     setRecentSearches(updated);
     await AsyncStorage.setItem('recent_searches', JSON.stringify(updated));
   };
+
+  // TÍNH TOÁN LINH ĐỘNG TỪ SQLITE (Thay vì Mock)
+  const AVAILABLE_BRANDS = useMemo(
+    () => Array.from(new Set(products.map((p) => p.brand).filter(Boolean))) as string[],
+    [products]
+  );
+  const DYNAMIC_CATEGORIES = useMemo(
+    () => Array.from(new Set(products.map((p) => p.category).filter(Boolean))) as string[],
+    [products]
+  );
+  const AVAILABLE_COLORS = ['Black', 'Silver', 'Unknown']; // Fix cứng 3 màu như yêu cầu
 
   const handleCategoryPress = (query: string) => setSelectedCategory(query);
 
@@ -87,13 +101,14 @@ export default function ExploreScreen() {
     minPrice ||
     maxPrice;
 
-  const filteredProducts = MOCK_PRODUCTS.filter((p) => {
+  // Lọc sản phẩm
+  const filteredProducts = products.filter((p) => {
     const priceToUse = p.sale_price ?? p.price;
     return (
       (!searchQuery || p.name.toLowerCase().includes(searchQuery.toLowerCase())) &&
       (!selectedCategory || p.category === selectedCategory || p.brand === selectedCategory) &&
-      (!selectedColor || p.colors?.includes(selectedColor)) &&
-      (selectedBrands.length === 0 || selectedBrands.includes(p.brand!)) &&
+      (!selectedColor || true) && // Bỏ qua lọc màu sắc vì DB không có
+      (selectedBrands.length === 0 || (p.brand && selectedBrands.includes(p.brand))) &&
       (!minPrice || priceToUse >= parseFloat(minPrice)) &&
       (!maxPrice || priceToUse <= parseFloat(maxPrice))
     );
@@ -218,10 +233,10 @@ export default function ExploreScreen() {
                 selectedBrands.length > 0 ||
                 minPrice ||
                 maxPrice) && (
-                  <TouchableOpacity onPress={resetFilters}>
-                    <Text className="text-sm font-medium text-coral">Clear Filters</Text>
-                  </TouchableOpacity>
-                )}
+                <TouchableOpacity onPress={resetFilters}>
+                  <Text className="text-sm font-medium text-coral">Clear Filters</Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             {filteredProducts.length === 0 ? (

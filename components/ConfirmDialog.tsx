@@ -1,10 +1,11 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, Modal } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
 
 interface ConfirmDialogProps {
   visible: boolean;
   title: string;
   message: string;
+  confirmText?: string;
+  cancelText?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -13,31 +14,35 @@ export default function ConfirmDialog({
   visible,
   title,
   message,
+  confirmText = 'Confirm',
+  cancelText = 'Cancel',
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   return (
     <Modal visible={visible} transparent animationType="fade">
-      <View className="flex-1 items-center justify-center bg-black/50 px-8">
-        <View className="w-full rounded-3xl bg-white p-6 shadow-2xl">
-          <Text className="mb-2 text-center text-xl font-bold text-dark">{title}</Text>
-          <Text className="mb-6 text-center text-sm text-gray-500">{message}</Text>
-          <View className="flex-row gap-3">
-            <TouchableOpacity
-              onPress={onCancel}
-              className="flex-1 items-center rounded-xl border border-gray-200 py-3"
-              activeOpacity={0.8}>
-              <Text className="font-semibold text-gray-600">Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={onConfirm}
-              className="flex-1 items-center rounded-xl bg-coral py-3"
-              activeOpacity={0.8}>
-              <Text className="font-semibold text-white">Remove</Text>
-            </TouchableOpacity>
-          </View>
+      <TouchableWithoutFeedback onPress={onCancel}>
+        <View className="flex-1 items-center justify-center bg-black/50 px-4">
+          <TouchableWithoutFeedback>
+            <View className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
+              <Text className="mb-2 text-xl font-bold text-dark">{title}</Text>
+              <Text className="mb-6 leading-5 text-gray-500">{message}</Text>
+              <View className="flex-row gap-3">
+                <TouchableOpacity
+                  onPress={onCancel}
+                  className="flex-1 items-center rounded-xl bg-gray-100 py-3.5">
+                  <Text className="font-bold text-gray-700">{cancelText}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={onConfirm}
+                  className="flex-1 items-center rounded-xl bg-primary py-3.5">
+                  <Text className="font-bold text-white">{confirmText}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </TouchableWithoutFeedback>
         </View>
-      </View>
+      </TouchableWithoutFeedback>
     </Modal>
   );
 }

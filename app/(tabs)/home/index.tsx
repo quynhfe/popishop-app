@@ -1,13 +1,11 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { Platform, View, Text, TouchableOpacity, TextInput, ScrollView } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Bell, Search, SlidersHorizontal, Zap } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MOCK_PRODUCTS } from '~/data/mockData';
 import { useAuth } from '~/contexts/AuthContext';
 import ProductCard from '~/components/ProductCard';
-
-const categories = ['All', ...Array.from(new Set(MOCK_PRODUCTS.map((p) => p.category)))];
+import { getAllProducts, DBProduct } from '~/services/database';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -18,11 +16,25 @@ export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [featuredY, setFeaturedY] = useState(0);
 
-  const saleProducts = MOCK_PRODUCTS.filter((p) => p.sale_price);
+  // State lưu danh sách sản phẩm từ SQLite
+  const [products, setProducts] = useState<DBProduct[]>([]);
+
+  // Lấy dữ liệu từ SQLite mỗi khi màn hình Home được focus
+  useFocusEffect(
+    useCallback(() => {
+      const data = getAllProducts();
+      setProducts(data);
+    }, [])
+  );
+
+  // Tính toán linh động các danh mục và danh sách từ 'products'
+  const categories = [
+    'All',
+    ...Array.from(new Set(products.map((p) => p.category).filter(Boolean))),
+  ];
+  const saleProducts = products.filter((p) => p.sale_price != null && p.sale_price > 0);
   const displayProducts =
-    activeCategory === 'All'
-      ? MOCK_PRODUCTS
-      : MOCK_PRODUCTS.filter((p) => p.category === activeCategory);
+    activeCategory === 'All' ? products : products.filter((p) => p.category === activeCategory);
 
   const handleSearch = () => {
     if (searchQuery.trim()) {
@@ -117,7 +129,7 @@ export default function HomeScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View className="flex-row gap-4 px-4 pb-4">
               {saleProducts.map((product) => (
-                <ProductCard key={product.id} product={product} isFlashSale={true} />
+                <ProductCard key={product.id} product={product as any} isFlashSale={true} />
               ))}
             </View>
           </ScrollView>
@@ -129,12 +141,12 @@ export default function HomeScreen() {
             <View className="flex-row gap-3 pb-2">
               {categories.map((cat) => (
                 <TouchableOpacity
-                  key={cat}
-                  onPress={() => setActiveCategory(cat)}
+                  key={cat as string}
+                  onPress={() => setActiveCategory(cat as string)}
                   className={`rounded-full px-5 py-2 shadow-sm ${activeCategory === cat ? 'bg-primary' : 'border border-gray-100 bg-white'}`}>
                   <Text
                     className={`text-sm font-medium ${activeCategory === cat ? 'text-white' : 'text-gray-700'}`}>
-                    {cat}
+                    {cat as string}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -147,7 +159,7 @@ export default function HomeScreen() {
           <Text className="mb-4 text-lg font-bold text-dark">Featured for You</Text>
           <View className="flex-row flex-wrap gap-4">
             {displayProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard key={product.id} product={product as any} />
             ))}
           </View>
         </View>

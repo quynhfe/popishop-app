@@ -1,4 +1,5 @@
 import { getDatabase } from './connection';
+// import { seedOrders } from './orderRepository';
 import { seedProducts } from './productRepository';
 
 export { getDatabase };
@@ -101,5 +102,6 @@ export function initDatabase(): void {
     `);
 
   // Đã xóa mock products, comment lại hàm seed để không tự động chèn dữ liệu
-  // seedProducts(database);
+  seedProducts(database);
+  // seedOrders(database);
 }

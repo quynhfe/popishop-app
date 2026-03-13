@@ -1,34 +1,51 @@
-import { useState } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Heart } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWishlist } from '~/contexts/WishlistContext';
-import { Product, MOCK_PRODUCTS } from '~/data/mockData';
 import ProductCard from '~/components/ProductCard';
 import SearchBar from '~/components/SearchBar';
 import ConfirmDialog from '~/components/ConfirmDialog';
 import FilterModal from '~/components/FilterModal';
 
-const AVAILABLE_COLORS = Array.from(new Set(MOCK_PRODUCTS.flatMap((p) => p.colors || [])));
-const AVAILABLE_BRANDS = Array.from(
-  new Set(MOCK_PRODUCTS.map((p) => p.brand).filter(Boolean))
-) as string[];
-const DYNAMIC_CATEGORIES = Array.from(new Set(MOCK_PRODUCTS.map((p) => p.category)));
+// IMPORT DATABASE THAY VÌ
+import { getAllProducts, DBProduct } from '~/services/database';
 
 export default function WishlistScreen() {
   const router = useRouter();
   const { wishlist, removeFromWishlist } = useWishlist();
 
+  // State lưu danh sách sản phẩm từ DB để tạo bộ lọc
+  const [allProducts, setAllProducts] = useState<DBProduct[]>([]);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [isFilterVisible, setFilterVisible] = useState(false);
-  const [productToRemove, setProductToRemove] = useState<Product | null>(null);
+  const [productToRemove, setProductToRemove] = useState<DBProduct | null>(null);
 
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+
+  // Lấy dữ liệu từ SQLite để build các option cho Modal Filter
+  useFocusEffect(
+    useCallback(() => {
+      setAllProducts(getAllProducts());
+    }, [])
+  );
+
+  // TÍNH TOÁN LINH ĐỘNG TỪ SQLITE
+  const AVAILABLE_BRANDS = useMemo(
+    () => Array.from(new Set(allProducts.map((p) => p.brand).filter(Boolean))) as string[],
+    [allProducts]
+  );
+  const DYNAMIC_CATEGORIES = useMemo(
+    () => Array.from(new Set(allProducts.map((p) => p.category).filter(Boolean))) as string[],
+    [allProducts]
+  );
+  const AVAILABLE_COLORS = ['Black', 'Silver', 'Unknown'];
 
   const toggleBrand = (brand: string) => {
     setSelectedBrands((prev) =>
@@ -44,13 +61,13 @@ export default function WishlistScreen() {
     setMaxPrice('');
   };
 
-  const filteredWishlist = wishlist.filter((p) => {
+  const filteredWishlist = wishlist.filter((p: any) => {
     const priceToUse = p.sale_price ?? p.price;
     return (
       (!searchQuery || p.name.toLowerCase().includes(searchQuery.toLowerCase())) &&
       (!selectedCategory || p.category === selectedCategory || p.brand === selectedCategory) &&
-      (!selectedColor || p.colors?.includes(selectedColor)) &&
-      (selectedBrands.length === 0 || selectedBrands.includes(p.brand!)) &&
+      (!selectedColor || true) && // Bỏ qua lọc màu vì DB không có trường này
+      (selectedBrands.length === 0 || (p.brand && selectedBrands.includes(p.brand))) &&
       (!minPrice || priceToUse >= parseFloat(minPrice)) &&
       (!maxPrice || priceToUse <= parseFloat(maxPrice))
     );
@@ -58,7 +75,8 @@ export default function WishlistScreen() {
 
   const handleConfirmRemove = () => {
     if (productToRemove) {
-      removeFromWishlist(productToRemove.id);
+      // Đảm bảo truyền string ID vào context
+      removeFromWishlist(productToRemove.id.toString());
       setProductToRemove(null);
     }
   };
@@ -103,12 +121,12 @@ export default function WishlistScreen() {
         {wishlist.length > 0 ? (
           filteredWishlist.length > 0 ? (
             <View className="flex-row flex-wrap gap-4 pb-8">
-              {filteredWishlist.map((product) => (
+              {filteredWishlist.map((product: any) => (
                 <ProductCard
                   key={product.id}
                   product={product}
                   isWishlistScreen={true}
-                  onRemoveRequest={setProductToRemove}
+                  onRemoveRequest={setProductToRemove as any}
                 />
               ))}
             </View>

@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { Product, MOCK_PRODUCTS } from '../data/mockData';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import {
@@ -9,12 +8,14 @@ import {
   removeFromCartDB,
   clearCartDB,
 } from '~/services/db/cartRepository';
+// IMPORT DB PRODUCT INSTEAD OF MOCK DATA
+import { DBProduct, getProductById } from '~/services/database';
 
 export interface CartItem {
-  id: string;
+  id: number; // Changed to number for DB
   name: string;
   price: number;
-  image_url: string | number | any;
+  image_url: string | null;
   quantity: number;
 }
 
@@ -22,9 +23,9 @@ interface CartContextType {
   cartItems: CartItem[];
   totalItems: number;
   subtotal: number;
-  addToCart: (product: Product) => void;
-  removeFromCart: (id: string) => void;
-  updateQuantity: (id: string, delta: number) => void;
+  addToCart: (product: DBProduct) => void;
+  removeFromCart: (id: string | number) => void;
+  updateQuantity: (id: string | number, delta: number) => void;
   clearCart: () => void;
 }
 
@@ -38,13 +39,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (user) {
       const dbCart = getCartItemsDB(user.id);
-      const mapped = dbCart.map((c) => {
-        const mockProd = MOCK_PRODUCTS.find((p) => p.id === c.id.toString());
+
+      const mapped = dbCart.map((c: any) => {
+        const productId = c.product_id || c.id;
+        const p = getProductById(productId);
+
         return {
-          id: c.id.toString(),
-          name: c.name,
-          price: c.sale_price ?? c.price,
-          image_url: mockProd ? mockProd.image_url : c.image_url,
+          id: productId,
+          name: p ? p.name : c.name || 'Unknown',
+          price: p ? (p.sale_price ?? p.price) : c.price,
+          image_url: p ? p.image_url : c.image_url,
           quantity: c.quantity,
         };
       });
@@ -55,13 +59,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const addToCart = useCallback(
-    (product: Product) => {
+    (product: DBProduct) => {
       if (!user) {
         showToast({ message: 'Please log in to shop', type: 'warning' });
         return;
       }
-
-      const productIdNum = parseInt(product.id);
 
       setCartItems((prev) => {
         const existing = prev.find((item) => item.id === product.id);
@@ -83,7 +85,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       });
 
       try {
-        addToCartDB(user.id, productIdNum);
+        addToCartDB(user.id, product.id);
         showToast({ message: 'Added to cart! 🛍️', type: 'success' });
       } catch (e) {
         showToast({ message: 'Database Error', type: 'error' });
@@ -93,30 +95,30 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const removeFromCart = useCallback(
-    (id: string) => {
+    (id: string | number) => {
       if (!user) return;
-      setCartItems((prev) => prev.filter((item) => item.id !== id));
+      setCartItems((prev) => prev.filter((item) => item.id.toString() !== id.toString()));
       try {
-        removeFromCartDB(user.id, parseInt(id));
-      } catch (e) { }
+        removeFromCartDB(user.id, Number(id));
+      } catch (e) {}
     },
     [user]
   );
 
   const updateQuantity = useCallback(
-    (id: string, delta: number) => {
+    (id: string | number, delta: number) => {
       if (!user) return;
       setCartItems((prev) =>
         prev.map((item) => {
-          if (item.id !== id) return item;
+          if (item.id.toString() !== id.toString()) return item;
           const newQty = item.quantity + delta;
           if (newQty < 1) return item;
           return { ...item, quantity: newQty };
         })
       );
       try {
-        updateCartQuantityDB(user.id, parseInt(id), delta);
-      } catch (e) { }
+        updateCartQuantityDB(user.id, Number(id), delta);
+      } catch (e) {}
     },
     [user]
   );
@@ -126,7 +128,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setCartItems([]);
     try {
       clearCartDB(user.id);
-    } catch (e) { }
+    } catch (e) {}
   }, [user]);
 
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);

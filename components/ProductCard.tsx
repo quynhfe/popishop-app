@@ -1,17 +1,18 @@
 import { View, Text, TouchableOpacity, Image } from 'react-native';
-import { Heart, Star, Plus } from 'lucide-react-native';
+import { Heart, Star, Plus, Camera } from 'lucide-react-native'; // Thêm Camera icon
 import { useRouter } from 'expo-router';
-import { Product } from '~/data/mockData';
+// Import DBProduct từ database thay vì mockData
+import { DBProduct } from '~/services/database';
 import { getImageSource } from '~/utils/image';
 import { useCart } from '~/contexts/CartContext';
 import { useWishlist } from '~/contexts/WishlistContext';
 
 interface ProductCardProps {
-  product: Product;
+  product: DBProduct; // Sửa kiểu dữ liệu ở đây
   width?: any;
   isFlashSale?: boolean;
   isWishlistScreen?: boolean;
-  onRemoveRequest?: (product: Product) => void;
+  onRemoveRequest?: (product: DBProduct) => void;
 }
 
 export default function ProductCard({
@@ -25,7 +26,8 @@ export default function ProductCard({
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
 
-  const isSaved = isInWishlist(product.id);
+  // Chuyển product.id thành string vì context của bạn có thể đang dùng string
+  const isSaved = isInWishlist(product.id.toString());
 
   const handleHeartPress = () => {
     if (isWishlistScreen && onRemoveRequest) {
@@ -34,10 +36,12 @@ export default function ProductCard({
       if (isSaved) {
         router.push('/wishlist' as any);
       } else {
-        toggleWishlist(product);
+        toggleWishlist(product as any);
       }
     }
   };
+
+  const imageSrc = getImageSource(product.image_url);
 
   return (
     <TouchableOpacity
@@ -62,13 +66,14 @@ export default function ProductCard({
         </TouchableOpacity>
       )}
 
+      {/* GIỮ NGUYÊN CSS GỐC CỦA BẠN */}
       <View
         className={`mb-3 items-center justify-center rounded-xl bg-gray-50 p-2 ${isFlashSale ? 'h-28' : 'h-32'}`}>
-        <Image
-          source={getImageSource(product.image_url)}
-          className="h-full w-full"
-          resizeMode="contain"
-        />
+        {imageSrc ? (
+          <Image source={imageSrc} className="h-full w-full" resizeMode="contain" />
+        ) : (
+          <Camera size={32} color="#9CA3AF" />
+        )}
       </View>
 
       {!isFlashSale && (
@@ -100,7 +105,7 @@ export default function ProductCard({
             className="h-8 w-8 items-center justify-center rounded-full bg-primary"
             onPress={(e) => {
               e.stopPropagation?.();
-              addToCart(product);
+              addToCart(product as any);
             }}>
             <Plus size={18} color="white" />
           </TouchableOpacity>

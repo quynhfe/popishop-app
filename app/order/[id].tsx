@@ -1,6 +1,6 @@
 // app/orders/[id].tsx
 import { useEffect, useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, Image, ScrollView, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import {
   MapPin,
@@ -51,7 +51,7 @@ export default function OrderDetailScreen() {
       updateOrderStatus(order.id, 'Completed');
       showToast({ message: 'Order completed! Thank you for shopping. ❤️', type: 'success' });
       setShowConfirmDialog(false);
-      fetchOrderDetail(); // Reload dữ liệu tại chỗ
+      fetchOrderDetail();
     }
   };
 
@@ -76,10 +76,19 @@ export default function OrderDetailScreen() {
     {
       status: 'Processing',
       icon: Package,
-      completed: ['Processing', 'Shipped', 'Completed'].includes(order.status),
+      completed: ['Processing', 'Shipped', 'Delivered', 'Completed'].includes(order.status),
     },
-    { status: 'Shipped', icon: Truck, completed: ['Shipped', 'Completed'].includes(order.status) },
-    { status: 'Delivered', icon: CheckCircle2, completed: order.status === 'Completed' },
+    {
+      status: 'Shipped',
+      icon: Truck,
+      completed: ['Shipped', 'Delivered', 'Completed'].includes(order.status),
+    },
+    {
+      status: 'Delivered',
+      icon: MapPin,
+      completed: ['Delivered', 'Completed'].includes(order.status),
+    },
+    { status: 'Completed', icon: CheckCircle2, completed: order.status === 'Completed' },
   ];
 
   return (
@@ -87,7 +96,6 @@ export default function OrderDetailScreen() {
       <TopAppBar title="Order Details" showBack={true} />
 
       <ScrollView className="flex-1 px-4 py-4" showsVerticalScrollIndicator={false}>
-        {/* Order Status Card */}
         <View className="mb-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <View className="mb-4 flex-row items-center justify-between">
             <Text className="text-lg font-bold text-dark">
@@ -105,7 +113,6 @@ export default function OrderDetailScreen() {
             Placed on {new Date(order.created_at + 'Z').toLocaleString()}
           </Text>
 
-          {/* Tracking Timeline */}
           <View className="relative gap-6 pl-6">
             <View className="absolute bottom-2 left-2.5 top-2 w-0.5 bg-gray-100" />
             {timeline.map((step, index) => (
@@ -132,8 +139,7 @@ export default function OrderDetailScreen() {
           </View>
         </View>
 
-        {/* Nút Confirm - Chỉ hiện khi Shipped */}
-        {order.status === 'Shipped' && (
+        {order.status === 'Delivered' && (
           <TouchableOpacity
             onPress={() => setShowConfirmDialog(true)}
             activeOpacity={0.8}
@@ -143,7 +149,6 @@ export default function OrderDetailScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Items */}
         <View className="mb-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <Text className="mb-4 font-bold text-dark">Items ({order.items.length})</Text>
           <View className="gap-4">
@@ -168,7 +173,6 @@ export default function OrderDetailScreen() {
           </View>
         </View>
 
-        {/* Shipping & Payment */}
         <View className="mb-4 gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <View>
             <View className="mb-2 flex-row items-center gap-2">
@@ -187,7 +191,6 @@ export default function OrderDetailScreen() {
           </View>
         </View>
 
-        {/* Order Summary */}
         <View className="mb-8 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <Text className="mb-4 font-bold text-dark">Order Summary</Text>
           <View className="gap-3">
@@ -215,7 +218,9 @@ export default function OrderDetailScreen() {
       <ConfirmDialog
         visible={showConfirmDialog}
         title="Confirm Delivery"
-        message="Are you sure you have received your order? This will mark the order as completed."
+        message="Have you received your order and are you satisfied with the items?"
+        confirmText="Yes, I Received It"
+        cancelText="Not Yet"
         onConfirm={handleConfirmReceived}
         onCancel={() => setShowConfirmDialog(false)}
       />

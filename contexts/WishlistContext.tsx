@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { Product, MOCK_PRODUCTS } from '~/data/mockData';
 import { useToast } from './ToastContext';
 import { useAuth } from './AuthContext';
 import {
@@ -7,32 +6,35 @@ import {
   addToWishlistDB,
   removeFromWishlistDB,
 } from '~/services/db/wishlistRepository';
+// IMPORT DB PRODUCT INSTEAD OF MOCK DATA
+import { DBProduct, getProductById } from '~/services/database';
 
 interface WishlistContextType {
-  wishlist: Product[];
-  isInWishlist: (id: string) => boolean;
-  toggleWishlist: (product: Product) => void;
-  removeFromWishlist: (id: string) => void;
+  wishlist: DBProduct[];
+  isInWishlist: (id: string | number) => boolean;
+  toggleWishlist: (product: DBProduct) => void;
+  removeFromWishlist: (id: string | number) => void;
 }
 
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined);
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
-  const [wishlist, setWishlist] = useState<Product[]>([]);
+  const [wishlist, setWishlist] = useState<DBProduct[]>([]);
   const { showToast } = useToast();
   const { user } = useAuth();
 
   useEffect(() => {
     if (user) {
       const dbWishlist = getWishlistDB(user.id);
-      const mapped = dbWishlist.map((dbItem) => {
-        const mockProd = MOCK_PRODUCTS.find((p) => p.id === dbItem.id.toString());
-        return {
-          ...dbItem,
-          id: dbItem.id.toString(),
-          image_url: mockProd ? mockProd.image_url : dbItem.image_url,
-        } as Product;
-      });
+
+      // Fetch full product details from SQLite
+      const mapped = dbWishlist
+        .map((dbItem: any) => {
+          const productId = dbItem.product_id || dbItem.id;
+          return getProductById(productId);
+        })
+        .filter(Boolean) as DBProduct[]; // Filter out nulls if product was deleted
+
       setWishlist(mapped);
     } else {
       setWishlist([]);
@@ -40,37 +42,38 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const isInWishlist = useCallback(
-    (id: string) => {
-      return wishlist.some((item) => item.id === id);
+    (id: string | number) => {
+      return wishlist.some((item) => item.id.toString() === id.toString());
     },
     [wishlist]
   );
 
   const toggleWishlist = useCallback(
-    (product: Product) => {
+    (product: DBProduct) => {
       if (!user) {
         showToast({ message: 'Please log in to save items', type: 'warning' });
         return;
       }
 
       const isCurrentlySaved = isInWishlist(product.id);
-      const productIdNum = parseInt(product.id);
 
       if (isCurrentlySaved) {
         setWishlist((prev) => prev.filter((item) => item.id !== product.id));
         try {
-          removeFromWishlistDB(user.id, productIdNum);
+          removeFromWishlistDB(user.id, product.id);
           showToast({ message: 'Removed from Wishlist', type: 'warning' });
         } catch (e) {
+          // Revert on error
           setWishlist((prev) => [...prev, product]);
           showToast({ message: 'Error removing item', type: 'error' });
         }
       } else {
         setWishlist((prev) => [...prev, product]);
         try {
-          addToWishlistDB(user.id, productIdNum);
+          addToWishlistDB(user.id, product.id);
           showToast({ message: 'Product Saved Successfully! 📸', type: 'success' });
         } catch (e) {
+          // Revert on error
           setWishlist((prev) => prev.filter((item) => item.id !== product.id));
           showToast({ message: 'Failed to save product', type: 'error' });
         }
@@ -80,14 +83,14 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   );
 
   const removeFromWishlist = useCallback(
-    (id: string) => {
+    (id: string | number) => {
       if (!user) return;
-      const productToRestore = wishlist.find((p) => p.id === id);
+      const productToRestore = wishlist.find((p) => p.id.toString() === id.toString());
       if (!productToRestore) return;
 
-      setWishlist((prev) => prev.filter((item) => item.id !== id));
+      setWishlist((prev) => prev.filter((item) => item.id.toString() !== id.toString()));
       try {
-        removeFromWishlistDB(user.id, parseInt(id));
+        removeFromWishlistDB(user.id, Number(id));
         showToast({ message: 'Removed from Wishlist', type: 'success' });
       } catch (error) {
         setWishlist((prev) => [...prev, productToRestore]);

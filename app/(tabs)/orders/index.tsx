@@ -1,4 +1,3 @@
-// app/(tabs)/orders/index.tsx
 import { useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -8,20 +7,20 @@ import { useAuth } from '~/contexts/AuthContext';
 import { useToast } from '~/contexts/ToastContext';
 import {
   getUserOrdersWithItems,
-  updateOrderStatus,
   OrderWithItems,
+  updateOrderStatus,
 } from '~/services/db/orderRepository';
-import TopAppBar from '~/components/TopAppBar'; // Giữ TopAppBar nguyên bản của bạn
+import TopAppBar from '~/components/TopAppBar';
 import ConfirmDialog from '~/components/ConfirmDialog';
 import { getImageSource } from '~/utils/image';
 
-const tabs = ['Active', 'Completed', 'Cancelled'];
+const tabs = ['All', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Completed', 'Cancelled'];
 
-// Giữ nguyên badge style cũ
 const statusBadgeColor: Record<string, string> = {
   Pending: 'bg-blue-100 text-blue-700',
   Processing: 'bg-blue-100 text-blue-700',
   Shipped: 'bg-yellow-100 text-yellow-700',
+  Delivered: 'bg-teal-100 text-teal-700',
   Completed: 'bg-green-100 text-green-700',
   Cancelled: 'bg-red-100 text-red-700',
 };
@@ -31,7 +30,7 @@ export default function OrdersScreen() {
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState('Active');
+  const [activeTab, setActiveTab] = useState('All');
   const [orders, setOrders] = useState<OrderWithItems[]>([]);
   const [orderToCancel, setOrderToCancel] = useState<number | null>(null);
   const [orderToComplete, setOrderToComplete] = useState<number | null>(null);
@@ -63,17 +62,16 @@ export default function OrdersScreen() {
     }, [loadOrders])
   );
 
+  // Logic lọc đơn hàng đã được đơn giản hóa
   const filteredOrders = orders.filter((order) => {
-    if (activeTab === 'Active') return ['Pending', 'Processing', 'Shipped'].includes(order.status);
-    if (activeTab === 'Completed') return order.status === 'Completed';
-    if (activeTab === 'Cancelled') return order.status === 'Cancelled';
-    return false;
+    if (activeTab === 'All') return true;
+    return order.status === activeTab;
   });
 
   const handleConfirmCancel = () => {
     if (orderToCancel) {
       updateOrderStatus(orderToCancel, 'Cancelled');
-      showToast({ message: 'Order cancelled', type: 'warning' });
+      showToast({ message: 'Order has been cancelled', type: 'warning' });
       setOrderToCancel(null);
       loadOrders();
     }
@@ -82,7 +80,7 @@ export default function OrdersScreen() {
   const handleConfirmReceive = () => {
     if (orderToComplete) {
       updateOrderStatus(orderToComplete, 'Completed');
-      showToast({ message: 'Order received! 📦', type: 'success' });
+      showToast({ message: 'Order completed! Enjoy your items! 📦', type: 'success' });
       setOrderToComplete(null);
       loadOrders();
     }
@@ -92,21 +90,26 @@ export default function OrdersScreen() {
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       <TopAppBar title="My Orders" showBack={true} />
 
-      {/* Tabs - Giữ style cũ của bạn */}
-      <View className="mb-2 px-4 py-2">
-        <View className="flex-row rounded-xl border border-gray-100 bg-white p-1 shadow-sm">
-          {tabs.map((tab) => (
-            <TouchableOpacity
-              key={tab}
-              onPress={() => setActiveTab(tab)}
-              className={`flex-1 items-center rounded-lg py-2 ${activeTab === tab ? 'bg-primary' : ''}`}>
-              <Text
-                className={`text-sm font-bold ${activeTab === tab ? 'text-white' : 'text-gray-500'}`}>
-                {tab}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+      {/* Đã thêm ScrollView horizontal cho thanh tabs */}
+      <View className="mb-2">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}>
+          <View className="flex-row rounded-xl border border-gray-100 bg-white p-1 shadow-sm">
+            {tabs.map((tab) => (
+              <TouchableOpacity
+                key={tab}
+                onPress={() => setActiveTab(tab)}
+                className={`items-center rounded-lg px-4 py-2 ${activeTab === tab ? 'bg-primary' : ''}`}>
+                <Text
+                  className={`text-sm font-bold ${activeTab === tab ? 'text-white' : 'text-gray-500'}`}>
+                  {tab}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
       </View>
 
       <ScrollView className="flex-1 px-4" showsVerticalScrollIndicator={false}>
@@ -140,9 +143,12 @@ export default function OrdersScreen() {
                 <View className="mb-3 flex-row items-center justify-between border-b border-gray-50 pb-3">
                   <View className="flex-row items-center gap-2">
                     <Package size={18} color="#5B9BD5" />
-                    <Text className="font-bold text-dark">ORD-{order.id}</Text>
+                    <Text className="font-bold text-dark">
+                      ORD-{order.id.toString().padStart(4, '0')}
+                    </Text>
                   </View>
-                  <View className={`rounded-md px-2.5 py-1 ${statusBadgeColor[order.status]}`}>
+                  <View
+                    className={`rounded-md px-2.5 py-1 ${statusBadgeColor[order.status] || 'bg-gray-100'}`}>
                     <Text className="text-xs font-bold">{order.status}</Text>
                   </View>
                 </View>
@@ -174,12 +180,11 @@ export default function OrdersScreen() {
 
                 <View className="mt-4 flex-row gap-3">
                   <TouchableOpacity
-                    onPress={() => {
-                      router.push(`/order/${order.id}` as any);
-                    }}
+                    onPress={() => router.push(`/order/${order.id}` as any)}
                     className="flex-1 items-center rounded-xl border border-gray-200 py-3">
                     <Text className="text-sm font-bold text-dark">Details</Text>
                   </TouchableOpacity>
+
                   {['Pending', 'Processing'].includes(order.status) && (
                     <TouchableOpacity
                       onPress={() => setOrderToCancel(order.id)}
@@ -187,7 +192,8 @@ export default function OrdersScreen() {
                       <Text className="text-sm font-bold text-red-600">Cancel</Text>
                     </TouchableOpacity>
                   )}
-                  {order.status === 'Shipped' && (
+
+                  {order.status === 'Delivered' && (
                     <TouchableOpacity
                       onPress={() => setOrderToComplete(order.id)}
                       className="flex-1 items-center rounded-xl bg-primary py-3">
@@ -204,14 +210,19 @@ export default function OrdersScreen() {
       <ConfirmDialog
         visible={!!orderToCancel}
         title="Cancel Order?"
-        message="Action cannot be undone."
+        message="Are you sure you want to cancel this order? This action cannot be undone."
+        confirmText="Yes, Cancel"
+        cancelText="Keep Order"
         onConfirm={handleConfirmCancel}
         onCancel={() => setOrderToCancel(null)}
       />
+
       <ConfirmDialog
         visible={!!orderToComplete}
         title="Order Received?"
-        message="Confirm you received items."
+        message="Confirm that you have received your order and everything is okay."
+        confirmText="Yes, I Received It"
+        cancelText="Not Yet"
         onConfirm={handleConfirmReceive}
         onCancel={() => setOrderToComplete(null)}
       />
