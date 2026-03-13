@@ -101,7 +101,6 @@ export function initDatabase(): void {
     VALUES ('Admin', 'admin@gmail.com', 'admin123123', 'admin');
     `);
 
-  // Đã xóa mock products, comment lại hàm seed để không tự động chèn dữ liệu
   seedProducts(database);
-  // seedOrders(database);
+  // database.execSync('DELETE FROM order_items; DELETE FROM orders;');
 }

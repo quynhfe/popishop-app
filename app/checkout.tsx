@@ -11,7 +11,7 @@ import { getImageSource } from '~/utils/image';
 import BottomSheetPicker from '~/components/BottomSheetPicker';
 import { DBAddress, getAddresses } from '~/services/db/addressRepository';
 import { DBPaymentMethod, getPaymentMethods } from '~/services/db/paymentRepository';
-import { createOrder } from '~/services/db/orderRepository'; // Import hàm tạo order
+import { createOrder } from '~/services/db/orderRepository';
 import { useAuth } from '~/contexts/AuthContext';
 
 export default function CheckoutScreen() {
@@ -48,7 +48,7 @@ export default function CheckoutScreen() {
   );
 
   const tax = subtotal * 0.08;
-  const shipping = cartItems.length > 0 ? 10.0 : 0; // Đừng tính shipping nếu giỏ hàng rỗng
+  const shipping = cartItems.length > 0 ? 10.0 : 0;
   const total = subtotal + tax + shipping;
 
   const handleAddressPress = () => {
@@ -86,7 +86,7 @@ export default function CheckoutScreen() {
 
     try {
       const orderItemsForDb = cartItems.map((item) => ({
-        product_id: parseInt(item.id),
+        product_id: Number(item.id),
         quantity: item.quantity,
         price: item.price,
       }));

@@ -61,7 +61,6 @@ export function createOrder(order: {
   return orderId;
 }
 
-// Dùng LEFT JOIN để lấy Tên và Ảnh từ bảng Products
 export function getUserOrdersWithItems(userId: number): OrderWithItems[] {
   const db = getDatabase();
 
@@ -71,7 +70,6 @@ export function getUserOrdersWithItems(userId: number): OrderWithItems[] {
   );
 
   return orders.map((order) => {
-    // JOIN trực tiếp với bảng products để lấy thông tin mới nhất
     const items = db.getAllSync<OrderItem>(
       `SELECT 
         oi.id, 
@@ -88,6 +86,23 @@ export function getUserOrdersWithItems(userId: number): OrderWithItems[] {
 
     return { ...order, items };
   });
+}
+
+export function getOrderItemsAdmin(orderId: number): OrderItem[] {
+  const db = getDatabase();
+  return db.getAllSync<OrderItem>(
+    `SELECT 
+      oi.id, 
+      oi.product_id, 
+      oi.quantity, 
+      oi.price, 
+      COALESCE(p.name, 'Unknown Product') as name, 
+      p.image_url 
+     FROM order_items oi
+     LEFT JOIN products p ON oi.product_id = p.id
+     WHERE oi.order_id = ?`,
+    [orderId]
+  );
 }
 
 export function updateOrderStatus(orderId: number, status: string): void {
@@ -134,24 +149,25 @@ export function getRecentOrdersForAdmin(limit: number = 5): AdminOrder[] {
 export function getRevenueByRange(range: 'today' | 'week' | 'month' | 'year'): number {
   const db = getDatabase();
   let dateFilter: string;
+  // Ép kiểu 'localtime' để xử lý múi giờ chuẩn VN
   switch (range) {
     case 'today':
-      dateFilter = "date(o.created_at) = date('now')";
+      dateFilter = "date(created_at, 'localtime') = date('now', 'localtime')";
       break;
     case 'week':
-      dateFilter = "o.created_at >= date('now', '-7 days')";
+      dateFilter = "date(created_at, 'localtime') >= date('now', '-7 days', 'localtime')";
       break;
     case 'month':
-      dateFilter = "o.created_at >= date('now', '-1 month')";
+      dateFilter = "date(created_at, 'localtime') >= date('now', '-1 month', 'localtime')";
       break;
     case 'year':
-      dateFilter = "o.created_at >= date('now', '-1 year')";
+      dateFilter = "date(created_at, 'localtime') >= date('now', '-1 year', 'localtime')";
       break;
     default:
       dateFilter = '1=1';
   }
   const result = db.getFirstSync<{ total: number | null }>(
-    `SELECT SUM(total) as total FROM orders o WHERE (status != 'Cancelled') AND ${dateFilter}`
+    `SELECT SUM(total) as total FROM orders WHERE status IN ('Delivered', 'Completed') AND ${dateFilter}`
   );
   return result?.total ?? 0;
 }
@@ -161,16 +177,16 @@ export function getOrderCountByRange(range: 'today' | 'week' | 'month' | 'year')
   let dateFilter: string;
   switch (range) {
     case 'today':
-      dateFilter = "date(created_at) = date('now')";
+      dateFilter = "date(created_at, 'localtime') = date('now', 'localtime')";
       break;
     case 'week':
-      dateFilter = "created_at >= date('now', '-7 days')";
+      dateFilter = "date(created_at, 'localtime') >= date('now', '-7 days', 'localtime')";
       break;
     case 'month':
-      dateFilter = "created_at >= date('now', '-1 month')";
+      dateFilter = "date(created_at, 'localtime') >= date('now', '-1 month', 'localtime')";
       break;
     case 'year':
-      dateFilter = "created_at >= date('now', '-1 year')";
+      dateFilter = "date(created_at, 'localtime') >= date('now', '-1 year', 'localtime')";
       break;
     default:
       dateFilter = '1=1';
@@ -198,7 +214,7 @@ export function getCustomerCount(): number {
 export function getTotalRevenue(): number {
   const db = getDatabase();
   const result = db.getFirstSync<{ total: number | null }>(
-    "SELECT SUM(total) as total FROM orders WHERE status IN ('Delivered', 'Completed', 'Processing')"
+    "SELECT SUM(total) as total FROM orders WHERE status IN ('Delivered', 'Completed')"
   );
   return result?.total ?? 0;
 }
@@ -206,11 +222,12 @@ export function getTotalRevenue(): number {
 export function getDailyRevenueForWeek(): { day: string; revenue: number }[] {
   const db = getDatabase();
   return db.getAllSync<{ day: string; revenue: number }>(
-    `SELECT strftime('%w', created_at) as day, 
+    `SELECT strftime('%w', datetime(created_at, 'localtime')) as day, 
             COALESCE(SUM(total), 0) as revenue
      FROM orders 
-     WHERE created_at >= date('now', '-7 days') AND status != 'Cancelled'
-     GROUP BY strftime('%w', created_at)
+     WHERE date(created_at, 'localtime') >= date('now', '-7 days', 'localtime') 
+       AND status IN ('Delivered', 'Completed')
+     GROUP BY day
      ORDER BY day`
   );
 }
@@ -220,16 +237,16 @@ export function getCustomerCountByRange(range: 'today' | 'week' | 'month' | 'yea
   let dateFilter: string;
   switch (range) {
     case 'today':
-      dateFilter = "date(created_at) = date('now')";
+      dateFilter = "date(created_at, 'localtime') = date('now', 'localtime')";
       break;
     case 'week':
-      dateFilter = "created_at >= date('now', '-7 days')";
+      dateFilter = "date(created_at, 'localtime') >= date('now', '-7 days', 'localtime')";
       break;
     case 'month':
-      dateFilter = "created_at >= date('now', '-1 month')";
+      dateFilter = "date(created_at, 'localtime') >= date('now', '-1 month', 'localtime')";
       break;
     case 'year':
-      dateFilter = "created_at >= date('now', '-1 year')";
+      dateFilter = "date(created_at, 'localtime') >= date('now', '-1 year', 'localtime')";
       break;
     default:
       dateFilter = '1=1';
@@ -239,50 +256,3 @@ export function getCustomerCountByRange(range: 'today' | 'week' | 'month' | 'yea
   );
   return result?.count ?? 0;
 }
-// Thêm hàm này vào cuối file services/db/orderRepository.ts
-
-// export function seedOrders(database: any): void {
-//   database.runSync('DELETE FROM order_items');
-//   database.runSync('DELETE FROM orders');
-
-//   const user = database.getFirstSync('SELECT id FROM users LIMIT 1');
-//   const userId = user ? user.id : 1;
-
-//   const products = database.getAllSync('SELECT id, price FROM products LIMIT 3');
-//   if (!products || products.length === 0) return;
-
-//   const statuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Completed', 'Cancelled'];
-
-//   statuses.forEach((status, index) => {
-//     const p = products[index % products.length];
-//     const quantity = (index % 2) + 1;
-//     const subtotal = p.price * quantity;
-//     const shipping = 10.0;
-//     const tax = 0;
-//     const total = subtotal + shipping + tax;
-
-//     // Tạo Order mới
-//     const result = database.runSync(
-//       `INSERT INTO orders (user_id, subtotal, shipping, tax, total, status, address, payment_method)
-//        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-//       [
-//         userId,
-//         subtotal,
-//         shipping,
-//         tax,
-//         total,
-//         status,
-//         '123 Camera Street, Da Nang, VN',
-//         'Credit Card ending in 4242',
-//       ]
-//     );
-
-//     const orderId = result.lastInsertRowId;
-
-//     // Chèn item với ID sản phẩm chuẩn xác
-//     database.runSync(
-//       'INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)',
-//       [orderId, p.id, quantity, p.price]
-//     );
-//   });
-// }

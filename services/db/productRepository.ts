@@ -94,7 +94,6 @@ export function updateProduct(
   const values: any[] = [];
 
   for (const [key, value] of Object.entries(product)) {
-    // Chỉ update những trường có truyền vào (loại bỏ lỗi truyền undefined)
     if (value !== undefined) {
       fields.push(`${key} = ?`);
       values.push(value === null ? null : value);
